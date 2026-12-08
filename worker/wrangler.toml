@@ -1,0 +1,9 @@
+name = "vodka-masa"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vodka-masa"
+database_id = "8d251445-e12d-4244-9a0e-28581ff1ceb7"

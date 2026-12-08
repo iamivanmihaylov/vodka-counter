@@ -223,11 +223,11 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 </div>
 </main>
 
-<script src="firebase-config.js"></script>
+<script src="config.js"></script>
 <script>
 (function(){
   'use strict';
-  var SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+  var API=String(window.VODKA_API||'').replace(/\/+$/,'');
   var MOODS=[
     {name:'Трезвен',desc:'Главата е ясна.'},
     {name:'Загрявам',desc:'Топло ми е, още съм си аз.'},
@@ -235,8 +235,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     {name:'Пиян',desc:'Думите и краката вече се бавят.'},
     {name:'Зле',desc:'Вие ми се свят или ми се гади.'}
   ];
-  var st={mode:'local',uid:'local',name:'',room:'',size:50,entries:[],members:{}};
-  var api=null,fb=null,db=null,joined=false;
+  var st={mode:'local',uid:'local',key:'',name:'',room:'',rev:-1,size:50,entries:[],members:{}};
+  var api=null;
   var $=function(id){return document.getElementById(id)};
 
   function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -246,10 +246,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     var b=$('banner');b.textContent=text||'';b.hidden=!text;b.className='banner'+(isErr?' err':'');
   }
   function fail(err){
-    var code=(err&&err.code)||'',msg='Нещо се обърка: '+((err&&err.message)||err);
-    if(/operation-not-allowed|admin-restricted-operation/.test(code))msg='Във Firebase не е включен анонимният вход (Authentication → Sign-in method → Anonymous).';
-    else if(/permission[-_]denied/i.test(code+' '+(err&&err.message)))msg='Базата отказа достъп. Провери дали правилата от database.rules.json са публикувани.';
-    else if(/network/i.test(code))msg='Няма връзка с Firebase. Провери интернета и опитай пак.';
+    var msg='Нещо се обърка: '+((err&&err.message)||err);
+    if(err&&err.offline)msg='Няма връзка с масата. Провери интернета, ще опитам пак след малко.';
+    else if(err&&err.status===409)msg='Масата е пълна. Отвори нова маса.';
+    else if(err&&err.status===413)msg='Снимката е твърде голяма.';
     banner(msg,true);
   }
   function show(id){['lobby','nameGate','app'].forEach(function(x){$(x).hidden=x!==id})}
@@ -271,6 +271,12 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   function glasses(n){return n+(n===1?' чаша':' чаши')}
   function nameOf(uid){var m=st.members[uid];return (m&&m.name)||'Гост'}
   function okImg(s){return typeof s==='string'&&s.indexOf('data:image/jpeg;base64,')===0&&s.length<=200000}
+  /* Откъде се зарежда снимката към запис: от сървъра (онлайн) или от самия запис (само на това устройство). */
+  function imgSrc(e){
+    if(!e||e.type!=='photo')return null;
+    if(st.mode==='online')return API+'/rooms/'+st.room+'/photos/'+e.id;
+    return okImg(e.img)?e.img:null;
+  }
   /* Смалява снимката до малък JPEG, за да се побере в базата. */
   function shrink(file){
     return new Promise(function(resolve,reject){
@@ -318,7 +324,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     var t=totals(mine),drinks=mine.filter(function(e){return e.type==='drink'});
 
     var day=new Date().toLocaleDateString('bg-BG',{day:'numeric',month:'long'});
-    $('eyebrow').textContent=(st.mode==='firebase'?'Маса '+st.room:'Сметка')+' · '+day;
+    $('eyebrow').textContent=(st.mode==='online'?'Маса '+st.room:'Сметка')+' · '+day;
     $('count').textContent=t.n;
     $('countWord').textContent=(t.n===1?'чаша водка':'чаши водка')+' за '+st.name;
     if(lastCount>-1&&t.n>lastCount){var c=$('count');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
@@ -376,8 +382,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
       var own=st.entries.filter(function(e){return e.uid===uid}),tt=totals(own);
       var mood=lastOf(own,'mood'),ld=lastOf(own,'drink');
       var li=el('li','person'),who=el('span','who',nameOf(uid)),ph=lastOf(own,'photo');
-      if(ph&&okImg(ph.img)){
-        var av=el('img','ava');av.src=ph.img;av.alt='Снимка на '+nameOf(uid);
+      if(imgSrc(ph)){
+        var av=el('img','ava');av.src=imgSrc(ph);av.alt='Снимка на '+nameOf(uid);
         li.classList.add('has-ava');li.appendChild(av);
       }
       if(uid===st.uid){who.appendChild(document.createTextNode(' '));who.appendChild(el('em',null,'(ти)'))}
@@ -393,7 +399,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     });
     var all=totals(st.entries);
     $('tableSum').textContent='Общо на масата: '+glasses(all.n)+' · '+all.ml+' мл · '+uids.length+(uids.length===1?' човек':' души');
-    $('invite').hidden=st.mode!=='firebase';
+    $('invite').hidden=st.mode!=='online';
 
     var log=$('log');log.textContent='';
     if(!st.entries.length)log.appendChild(el('li','empty','Празно е. Първата чаша ще се появи тук с час.'));
@@ -417,7 +423,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
           what.appendChild(document.createTextNode(who+': чаша вода'));
         }else if(e.type==='photo'){
           what.appendChild(document.createTextNode(who+': снимка'));
-          if(okImg(e.img)){var im=el('img','shot');im.src=e.img;im.alt='Снимка на '+who+' от '+hm(e.t);im.loading='lazy';what.appendChild(im)}
+          if(imgSrc(e)){var im=el('img','shot');im.src=imgSrc(e);im.alt='Снимка на '+who+' от '+hm(e.t);im.loading='lazy';what.appendChild(im)}
         }else if(e.type==='mood'&&MOODS[e.level]){
           dot.style.setProperty('--d','var(--m'+e.level+')');
           what.appendChild(document.createTextNode(who+' е '+MOODS[e.level].name.toLowerCase()+' '));
@@ -445,30 +451,64 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     setName:function(n){st.members={local:{name:n,joined:0}};return Promise.resolve()},
     clear:function(){st.entries=[];this.save();render()}
   };
-  var fireApi={
-    path:function(p){return fb.ref(db,'rooms/'+st.room+'/'+p)},
-    add:function(e){e.uid=st.uid;e.t=fb.serverTimestamp();return fb.push(this.path('entries'),e).catch(fail)},
-    remove:function(id){return fb.remove(this.path('entries/'+id)).catch(fail)},
+  /* Онлайн: малък API пред SQLite база (Cloudflare D1). Масата се опреснява на всеки няколко секунди. */
+  var remoteApi={
+    busy:false,again:false,down:false,timer:null,
+    req:function(method,path,body){
+      var opt={method:method,cache:'no-store'};
+      if(method!=='GET'){opt.headers={'Authorization':'Bearer '+st.key,'Content-Type':'application/json'};if(body)opt.body=JSON.stringify(body)}
+      return fetch(API+'/rooms/'+st.room+path,opt).then(function(r){
+        return r.json().catch(function(){return {}}).then(function(d){
+          if(!r.ok){var e=new Error(d.error||('HTTP '+r.status));e.status=r.status;throw e}
+          return d;
+        });
+      },function(){var e=new Error('offline');e.offline=true;throw e});
+    },
+    sync:function(){
+      var self=this,room=st.room;
+      if(self.busy){self.again=true;return Promise.resolve()}
+      self.busy=true;
+      return self.req('GET','?rev='+st.rev).then(function(d){
+        if(room!==st.room)return;
+        if(!d.same){
+          st.rev=d.rev;st.members={};
+          (d.members||[]).forEach(function(m){st.members[m.uid]={name:m.name,joined:m.joined}});
+          st.entries=(d.entries||[]).filter(function(e){return e&&e.uid&&e.type});
+          render();
+        }
+        if(self.down){self.down=false;banner('')}
+      }).catch(function(err){self.down=true;fail(err)}).then(function(){
+        self.busy=false;
+        if(self.again){self.again=false;return self.sync()}
+      });
+    },
+    add:function(e){var self=this;return self.req('POST','/entries',e).then(function(){return self.sync()},fail)},
+    remove:function(id){var self=this;return self.req('DELETE','/entries/'+id).then(function(){return self.sync()},fail)},
     setName:function(n){
-      var ref=this.path('members/'+st.uid),known=st.members[st.uid];
-      return known?fb.update(ref,{name:n}):fb.set(ref,{name:n,joined:fb.serverTimestamp()});
+      var self=this;
+      return self.req('PUT','/me',{name:n}).then(function(d){st.uid=d.uid;lsSet('vodka-uid',d.uid)});
     },
     subscribe:function(){
-      fb.onValue(fb.ref(db,'rooms/'+st.room),function(snap){
-        var v=snap.val()||{},es=v.entries||{};
-        st.members=v.members||{};
-        st.entries=Object.keys(es).map(function(k){var e=es[k];e.id=k;return e})
-          .filter(function(e){return e&&e.uid&&e.type}).sort(function(a,b){return (a.t||0)-(b.t||0)});
-        banner('');render();
-      },fail);
+      var self=this;
+      if(self.timer)return;
+      self.timer=setInterval(function(){if(!document.hidden)self.sync()},4000);
+      document.addEventListener('visibilitychange',function(){if(!document.hidden)self.sync()});
+      self.sync();
     }
   };
 
-  function newCode(){
-    var abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(8),s='';
+  function rnd(len,abc){
+    var a=new Uint8Array(len),s='';
     crypto.getRandomValues(a);
     for(var i=0;i<a.length;i++)s+=abc[a[i]%abc.length];
     return s;
+  }
+  function newCode(){return rnd(8,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')}
+  /* Таен ключ на това устройство: с него сървърът знае кои записи са мои. */
+  function deviceKey(){
+    var k=lsGet('vodka-key');
+    if(!/^[A-Za-z0-9_-]{20,64}$/.test(k||'')){k=rnd(32,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_');lsSet('vodka-key',k)}
+    return k;
   }
   function setRoom(code){
     st.room=code;
@@ -480,13 +520,17 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     /* Имаме име (и маса, ако сме онлайн): сядаме. */
     show('app');
     if(st.mode==='local'){api.setName(st.name);api.load();render();return}
-    if(joined){api.setName(st.name).catch(fail);return}
-    joined=true;
-    api.setName(st.name).then(function(){api.subscribe()}).catch(fail);
-    render();
+    render();join();
+  }
+  function join(){
+    /* Записва името ми на масата и пуска опресняването. При липса на връзка опитва пак. */
+    api.setName(st.name).then(function(){banner('');api.subscribe();return api.sync()},function(err){
+      fail(err);
+      if(err&&err.offline)setTimeout(join,4000);
+    });
   }
   function next(){
-    if(st.mode==='firebase'&&!st.room){show('lobby');return}
+    if(st.mode==='online'&&!st.room){show('lobby');return}
     if(!st.name){show('nameGate');$('nameInput').focus();return}
     enter();
   }
@@ -531,14 +575,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
       }else fallback();
     });
     $('reset').addEventListener('click',function(){
-      $('confirmText').textContent=st.mode==='firebase'
+      $('confirmText').textContent=st.mode==='online'
         ?'Ще се отвори празна маса с нов линк. Тази остава на стария си линк.'
         :'Дневникът ще се изчисти и броячът ще тръгне от нула.';
       $('confirm').hidden=false;
     });
     $('resetNo').addEventListener('click',function(){$('confirm').hidden=true});
     $('resetYes').addEventListener('click',function(){
-      if(st.mode==='firebase'){location.href=location.pathname+'?r='+newCode();return}
+      if(st.mode==='online'){location.href=location.pathname+'?r='+newCode();return}
       api.clear();$('confirm').hidden=true;
     });
     setInterval(render,30000);
@@ -551,23 +595,15 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     if(/^[A-Z0-9]{4,12}$/.test(r))st.room=r;
     wire();
 
-    var cfg=window.FIREBASE_CONFIG;
-    if(!cfg||!cfg.apiKey||!cfg.databaseURL){
+    if(!/^https?:\/\//.test(API)){
       st.mode='local';api=localApi;
-      banner('Работи само на това устройство: още няма Firebase настройки във firebase-config.js, затова приятелите не виждат масата.');
+      banner('Работи само на това устройство: в config.js още няма адрес на сървъра, затова приятелите не виждат масата.');
       $('snapInfo').textContent='Снимката остава само на това устройство. Можеш да я изтриеш от дневника.';
       next();return;
     }
-    st.mode='firebase';api=fireApi;
-    banner('Свързване с масата…');
-    Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-database.js')])
-      .then(function(mods){
-        var app=mods[0].initializeApp(cfg);
-        fb=mods[2];db=fb.getDatabase(app);
-        return mods[1].signInAnonymously(mods[1].getAuth(app));
-      })
-      .then(function(cred){st.uid=cred.user.uid;banner('');next()})
-      .catch(fail);
+    st.mode='online';api=remoteApi;
+    st.key=deviceKey();st.uid=lsGet('vodka-uid')||'';
+    next();
   }
   boot();
 })();

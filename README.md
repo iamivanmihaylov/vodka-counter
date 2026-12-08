@@ -3,23 +3,29 @@
 Общ брояч на чаши водка. Всеки на масата добавя своите чаши, чаша вода и как се чувства. Всички виждат масата на живо.
 
 - `public/index.html` – цялото приложение (без build стъпка)
-- `public/firebase-config.js` – настройките на Firebase проекта
-- `database.rules.json` – правилата за Realtime Database
+- `public/config.js` – адресът на сървъра с общите маси
+- `worker/` – малък API (Cloudflare Worker) пред SQLite база (Cloudflare D1): `src/index.js`, `schema.sql`, `wrangler.toml`
 - `.github/workflows/pages.yml` – качва папката `public` в GitHub Pages при всеки push към `master`
 
-Без Firebase настройки приложението работи само на едно устройство (записва в браузъра).
+Ако `window.VODKA_API` в `public/config.js` е празен, приложението работи само на едно устройство (записва в браузъра).
 
-## 1. Firebase (база данни)
+## 1. База данни и API (Cloudflare)
 
-1. В https://console.firebase.google.com създай проект.
-2. Build → Authentication → Sign-in method → включи **Anonymous**.
-3. Build → Realtime Database → Create database (регион europe-west1).
-4. В раздел Rules на базата постави съдържанието на `database.rules.json` и натисни Publish.
-5. Project settings → General → Your apps → добави Web app и копирай `firebaseConfig`.
-   Провери, че в него има `databaseURL`.
-6. Постави обекта в `public/firebase-config.js` на мястото на `null` и го качи в `master`.
+Данните стоят в D1 базата `vodka-masa` (SQLite) в Cloudflare акаунта. Таблиците са описани в `worker/schema.sql`.
 
-`firebaseConfig` не е тайна. Достъпът се пази от правилата: всеки влиза анонимно, чете само маса, чийто код знае, и пише или трие само своите записи.
+Пускане на API-то (нужен е Cloudflare API token с право Workers Scripts: Edit):
+
+```
+cd worker
+npx wrangler d1 execute vodka-masa --remote --file schema.sql   # само първия път или при нова таблица
+npx wrangler deploy
+```
+
+Адресът, който `wrangler deploy` отпечата (`https://vodka-masa.<име>.workers.dev`), се слага във `public/config.js`.
+
+Локално: `npx wrangler dev --local` в `worker/` пуска API-то на http://127.0.0.1:8787 с локален SQLite файл.
+
+Всяко устройство си прави случаен ключ и го пази в браузъра. Сървърът показва на другите само хеш от него, така че всеки пише и трие само своите записи. Маса чете всеки, който знае кода ѝ.
 
 ## 2. GitHub Pages (хостинг)
 
@@ -38,15 +44,16 @@
 ## Данни
 
 ```
-rooms/{код}/members/{uid} = { name, joined }
-rooms/{код}/entries/{id}  = { uid, type: "drink" | "water" | "mood" | "photo", ml?, level?, note?, img?, t }
+rooms(code, rev, created)                          -- rev расте при всяка промяна на масата
+members(room, uid, name, joined)
+entries(id, room, uid, type, t, ml, level, note)   -- type: drink | water | mood | photo
+photos(entry_id, room, jpeg)
 ```
 
-Снимките („Снимай ме“) се смаляват в браузъра до малък JPEG (до около 150 KB) и се пазят в същата база като текст, така че не е нужен Firebase Storage. Вижда ги всеки, който има линка на масата.
+Снимките („Снимай ме“) се смаляват в браузъра до малък JPEG (до около 150 KB) и се пазят в същата база. Вижда ги всеки, който има линка на масата.
 
 ## Ако нещо не тръгне
 
-- Deploy-ът в Actions пада с грешка за Pages → не е избран източник **GitHub Actions** (стъпка 2). Избери го и пусни workflow-а пак.
-- „Не е включен анонимният вход“ → стъпка 2 от Firebase.
-- „Базата отказа достъп“ → правилата не са публикувани (стъпка 4 от Firebase).
-- Входът не минава от адреса на сайта → добави домейна `iamivanmihaylov.github.io` в Authentication → Settings → Authorized domains.
+- Deploy-ът в Actions пада с грешка за Pages → не е избран източник **GitHub Actions**. Избери го и пусни workflow-а пак.
+- Банер „Работи само на това устройство“ → `window.VODKA_API` във `public/config.js` е празен.
+- Банер „Няма връзка с масата“ → няма интернет или API-то не е пуснато (`npx wrangler deploy` в `worker/`).

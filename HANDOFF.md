@@ -1,59 +1,58 @@
 # Handoff: Маса за водка (shared vodka counter)
 
-Updated 2026-12-08 for the next Claude session. The user (Ivan) prefers replies in Bulgarian. The app UI is in Bulgarian.
+Updated 2026-12-08 for the next Claude session. The app UI is in Bulgarian. Ivan has been writing to Claude in English.
 
 ## Goal
 
-A web app where Ivan and his friends each count the glasses of vodka they drink and record how they feel right now, plus a selfie. It must be online, with Firebase as the database and GitHub Pages as the host (Ivan moved it off Cloudflare Pages on 2026-12-08).
+A web app where Ivan and his friends each count the glasses of vodka they drink and record how they feel right now, plus a selfie. Friends at the same table see each other's status.
+
+Hosting is GitHub Pages. Persistence is SQLite: a Cloudflare D1 database behind a small Cloudflare Worker API. Ivan chose both on 2026-12-08 (first "GitHub Pages instead of Cloudflare Pages", then "use SQLite" instead of Firebase). Firebase has been removed from the code.
 
 ## State
 
-Done:
-- `public/index.html`: the whole app, no build step. Vanilla JS, Firebase JS SDK 10.12.2 loaded from gstatic by dynamic import.
-- `public/firebase-config.js`: sets `window.FIREBASE_CONFIG`. It is `null` right now.
-- `database.rules.json`: Realtime Database rules.
-- `.github/workflows/pages.yml`: deploys `public/` to GitHub Pages on every push to `master`, and on manual dispatch.
-- `README.md`: setup steps in Bulgarian.
+- `public/index.html`: the whole app, no build step, vanilla JS.
+- `public/config.js`: sets `window.VODKA_API`, the base URL of the Worker. Empty means single-device mode (localStorage).
+- `worker/src/index.js`: the API. `worker/schema.sql`: the tables. `worker/wrangler.toml`: Worker name `vodka-masa`, D1 binding `DB`.
+- `.github/workflows/pages.yml`: deploys `public/` to GitHub Pages on every push to `master`.
+- D1 database `vodka-masa` (id `8d251445-e12d-4244-9a0e-28581ff1ceb7`, region EEUR) exists on Ivan's Cloudflare account and has the schema applied. It was created through the Cloudflare connector.
 
-The site URL is https://iamivanmihaylov.github.io/vodka-counter/. All paths in the app are relative, so it works under the `/vodka-counter/` prefix.
+Site: https://iamivanmihaylov.github.io/vodka-counter/
 
-Verified: single-device mode (no Firebase config) in headless Chromium at phone size, served under a `/vodka-counter/` prefix. Adding drinks, water, mood with note, undo, delete and reload all work.
+Verified locally (wrangler dev with a local SQLite file, two headless Chromium phones in one table): join, drinks, water, mood with note, photo, undo, live refresh on the other phone, reload, and that a person gets delete buttons only on their own entries. The API was also checked with curl for bad input, missing key, deleting someone else's entry, and CORS preflight.
 
-Not verified: anything that touches Firebase (anonymous sign-in, realtime sync, the rules). There is no Firebase project yet.
+See "Open item" below for what is not live yet.
 
-## How the app works
+## How it works
 
 - Bare URL shows "Отвори нова маса", which makes an 8-character room code and puts it in the URL as `?r=CODE`. Friends join through that link.
-- Each person enters a name (kept in localStorage), signs in anonymously, and writes only their own records.
-- Data:
-  - `rooms/{code}/members/{uid} = { name, joined }`
-  - `rooms/{code}/entries/{id} = { uid, type, t, ml?, level?, note?, img? }` with `type` one of `drink`, `water`, `mood`, `photo`
+- Each device makes a random key once (localStorage `vodka-key`) and sends it as `Authorization: Bearer <key>` on writes. The server derives the public `uid` from a SHA-256 of the key, so people can add and delete only their own entries. Reads need only the room code.
+- API: `GET /rooms/{code}?rev=N`, `PUT /rooms/{code}/me`, `POST /rooms/{code}/entries`, `DELETE /rooms/{code}/entries/{id}`, `GET /rooms/{code}/photos/{id}`.
+- The app polls `GET /rooms/{code}?rev=N` every 4 seconds while the tab is visible. Each write bumps `rooms.rev`; an unchanged room answers `{rev, same:true}` after reading one row, which keeps D1 row reads low.
 - Mood `level` is 0..4: Трезвен, Загрявам, Весел, Пиян, Зле.
-- Photos: `<input type="file" capture="user">`, shrunk on a canvas to a JPEG data URL of at most about 150 KB and stored in the entry's `img`. No Firebase Storage, so the free Spark plan is enough.
-- If `window.FIREBASE_CONFIG` is missing `apiKey` or `databaseURL`, the app falls back to single-device mode in localStorage and shows a banner saying so.
+- Photos: `<input type="file" capture="user">`, shrunk on a canvas to a JPEG of at most about 150 KB, sent as a data URL, stored as a BLOB in `photos`, and shown through the photo URL.
+- Limits in the Worker: 60 people and 3000 entries per room, 300 KB per request.
 
 ## Decisions to keep unless Ivan says otherwise
 
 - The table list is ordered by join time, not by amount drunk, so it does not turn into a drinking leaderboard.
 - No blood-alcohol estimate. The app shows ml, grams of pure alcohol (40% ABV, 0.789 g/ml) and standard drinks (10 g).
 - A water button, a nudge after two drinks without water, and a short note with the 112 emergency number when someone marks "Зле".
-- All user text and names are written with `textContent`. Images are accepted only if they start with `data:image/jpeg;base64,`.
+- All user text and names are written with `textContent`.
 
 ## Deploying
 
-- Only Ivan can turn Pages on: repo Settings → Pages → Build and deployment → Source → **GitHub Actions**. Cloud sessions cannot reach the Pages settings API.
-- After that, a push to `master` deploys. Check the run under the Actions tab (`gh api repos/iamivanmihaylov/vodka-counter/actions/runs`).
-- A run that started before Pages was turned on fails at the configure or deploy step. Re-run it after the setting is changed.
+- Site: push to `master`. Pages source is already set to GitHub Actions. Cloud sessions cannot reach the Pages settings API, but can read runs with `gh api repos/iamivanmihaylov/vodka-counter/actions/runs`.
+- Worker: `cd worker && npx wrangler deploy` with a Cloudflare API token that has Workers Scripts edit. Never ask Ivan to paste a token into chat; use the secure credential form or the environment's network secrets for `api.cloudflare.com`.
+- The Cloudflare connector in these sessions can create and query D1 databases but cannot upload Worker code.
+- The session environment `vodka-counter` allows `iamivanmihaylov.github.io` and `jsonblob.com` (the second is a leftover and can be removed). The Worker's `workers.dev` host has to be added to test the live API from a session.
 
-## Next steps
+## Open item
 
-1. Ask Ivan for the `firebaseConfig` of his Firebase project. He has to do these in the Firebase console himself: enable Anonymous sign-in, create a Realtime Database, publish `database.rules.json` in the Rules tab, add a Web app. The config must include `databaseURL`. The config is not a secret.
-2. Put the config into `public/firebase-config.js` in place of `null` and push to `master`.
-3. Test with two browsers on the same `?r=CODE` link: both names appear under "Масата", entries sync live, and one person cannot delete the other's entries.
-4. If anonymous sign-in fails on the site, add `iamivanmihaylov.github.io` under Authentication → Settings → Authorized domains.
+The Worker is not deployed and `public/config.js` is still empty, so the live site runs in single-device mode. Deploying needs a Cloudflare API token from Ivan (Workers Scripts edit, Account Settings read). After the deploy: enable the `workers.dev` route if the account has no subdomain yet, put the Worker URL into `public/config.js`, push to `master`, and test one `?r=CODE` link on two devices.
 
 ## Known gaps
 
 - Rooms never expire. Old rooms and their photos stay in the database until deleted by hand.
 - Anyone who has a room link can read that room, including photos. Room codes are random but not secret.
-- The rules have not been run against the Firebase emulator.
+- No rate limiting on the API.
+- A device that clears its browser storage gets a new key and can no longer delete its old entries.
