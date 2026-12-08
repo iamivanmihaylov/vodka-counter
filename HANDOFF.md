@@ -20,7 +20,7 @@ Site: https://iamivanmihaylov.github.io/vodka-counter/
 
 Verified locally (wrangler dev with a local SQLite file, two headless Chromium phones in one table): join, drinks, water, mood with note, photo, undo, live refresh on the other phone, reload, and that a person gets delete buttons only on their own entries. The API was also checked with curl for bad input, missing key, deleting someone else's entry, and CORS preflight.
 
-See "Open item" below for what is not live yet.
+The live API and site were tested the same day, see "Live" below.
 
 ## How it works
 
@@ -44,11 +44,13 @@ See "Open item" below for what is not live yet.
 - Site: push to `master`. Pages source is already set to GitHub Actions. Cloud sessions cannot reach the Pages settings API, but can read runs with `gh api repos/iamivanmihaylov/vodka-counter/actions/runs`.
 - Worker: `cd worker && npx wrangler deploy` with a Cloudflare API token that has Workers Scripts edit. Never ask Ivan to paste a token into chat; use the secure credential form or the environment's network secrets for `api.cloudflare.com`.
 - The Cloudflare connector in these sessions can create and query D1 databases but cannot upload Worker code.
-- The session environment `vodka-counter` allows `iamivanmihaylov.github.io` and `jsonblob.com` (the second is a leftover and can be removed). The Worker's `workers.dev` host has to be added to test the live API from a session.
+- The session environment `vodka-counter` allows `iamivanmihaylov.github.io`, `vodka-masa.iamivanmihaylov.workers.dev`, `dash.cloudflare.com` and `api.cloudflare.com`.
 
-## Open item
+## Live
 
-The Worker is not deployed and `public/config.js` is still empty, so the live site runs in single-device mode. Deploying needs a Cloudflare API token from Ivan (Workers Scripts edit, Account Settings read). After the deploy: enable the `workers.dev` route if the account has no subdomain yet, put the Worker URL into `public/config.js`, push to `master`, and test one `?r=CODE` link on two devices.
+- API: https://vodka-masa.iamivanmihaylov.workers.dev (Worker `vodka-masa`, deployed 2026-12-08 with `wrangler deploy` after Ivan approved a `wrangler login --device` code on his phone; the session logged out afterwards).
+- `public/config.js` points the site at that address.
+- To redeploy the Worker from a cloud session without an API key: allow `dash.cloudflare.com` and `api.cloudflare.com`, run `npx wrangler login --device --browser=false --scopes account:read user:read workers:write workers_scripts:write d1:write`, give Ivan the link and code (5 minute limit), then `npx wrangler deploy` in `worker/` and `npx wrangler logout`.
 
 ## Known gaps
 
