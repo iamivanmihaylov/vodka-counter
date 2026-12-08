@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Маса за водка</title>
-<meta name="description" content="Брой чашите с приятели, пускай истории и мери масата си с другите всеки час.">
+<meta name="description" content="Брой питиетата с приятели, пускай истории и мери масата си с другите всеки час.">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -202,6 +202,10 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
 .mood:active{transform:scale(.94)}
 .mood i{width:18px;height:18px;border-radius:50%;background:var(--c)}
 .mood[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 22%,var(--fill));font-weight:700}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kind{border:0;border-radius:10px;background:var(--fill);min-height:42px;padding:6px 4px;font-size:15px;font-weight:500;transition:transform .1s ease-out,background .15s ease}
+.kind:active{transform:scale(.95)}
+.kind[aria-pressed="true"]{background:color-mix(in srgb,var(--tint) 15%,transparent);color:var(--tint);font-weight:600}
 .sep-label{font-size:13px;color:var(--label2);text-transform:uppercase;letter-spacing:.02em;padding:6px 4px 0}
 
 /* Преглед на истории */
@@ -240,7 +244,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
   <div>
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11l-1.4 15.1a1 1 0 0 1-1 .9H8.9a1 1 0 0 1-1-.9L6.5 4z"/><path d="M7.1 10.5h9.8"/></svg></div>
     <h1>Маса за водка</h1>
-    <p class="lead">Брой чашите с приятели, пускай истории и мери масата си с другите всеки час.</p>
+    <p class="lead">Брой питиетата с приятели, пускай истории и мери масата си с другите всеки час.</p>
   </div>
   <div class="group choice">
     <button type="button" class="cell" id="optJoin">
@@ -300,7 +304,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     <section class="tab" id="tab-board" hidden aria-labelledby="boardTitle">
       <div>
         <div class="title-row"><h1 class="title" id="boardTitle">Турнир</h1></div>
-        <p class="subtitle">Всеки час е нов кръг. Води масата с най-много записана водка.</p>
+        <p class="subtitle">Всеки час е нов кръг. Масите се мерят по чистия алкохол в записаните питиета.</p>
       </div>
       <div class="group round" id="round" hidden>
         <div class="round-top"><b class="num" id="roundTime"></b><span class="num" id="roundLeft"></span></div>
@@ -320,30 +324,27 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
         <div style="min-width:0;flex:1"><h1 class="title" id="meTitle"></h1><p class="subtitle" id="meMood"></p></div>
       </div>
       <div class="stats">
-        <div class="stat big"><div><b class="num" id="statN">0</b><span id="statNWord">чаши водка</span></div><div class="pace" id="pace"></div></div>
-        <div class="stat"><b class="num" id="statMl">0</b><span>мл водка</span></div>
+        <div class="stat big"><div><b class="num" id="statN">0</b><span id="statNWord">питиета</span></div><div class="pace" id="pace"></div></div>
+        <div class="stat"><b class="num" id="statMl">0</b><span>мл общо</span></div>
         <div class="stat"><b class="num" id="statG">0</b><span>г чист алкохол</span></div>
         <div class="stat"><b class="num" id="statStd">0</b><span>стандартни питиета</span></div>
         <div class="stat"><b class="num" id="statW">0</b><span id="statWWord">чаши вода</span></div>
       </div>
-      <div class="notice" id="waterHint" hidden><b>Време е за вода</b>Две чаши подред без вода.</div>
+      <div class="notice" id="waterHint" hidden><b>Време е за вода</b>Две питиета подред без вода.</div>
       <div class="notice care" id="care" hidden><b>Стига за тази вечер</b>Пий вода, хапни нещо и не оставай сам. Ако някой не може да бъде събуден или диша бавно и неравно, обади се на 112.</div>
+      <div id="mixWrap" hidden>
+        <div class="group-label">Какво пих</div>
+        <div class="group" id="mix"></div>
+      </div>
       <div>
         <div class="group-label">Настройки</div>
         <div class="group">
-          <div class="cell" style="flex-direction:column;align-items:stretch;gap:8px"><span id="sizeLabel">Размер на чашата</span>
-            <div class="seg" id="sizeSeg" role="group" aria-labelledby="sizeLabel">
-              <button type="button" data-size="25" aria-pressed="false">25 мл</button>
-              <button type="button" data-size="50" aria-pressed="true">50 мл</button>
-              <button type="button" data-size="100" aria-pressed="false">100 мл</button>
-            </div>
-          </div>
-          <label class="cell"><span class="cell-main">История при всяка чаша<span class="cell-sub">Камерата се отваря, щом запишеш чаша</span></span><input type="checkbox" class="switch" id="storyOn" checked></label>
+          <label class="cell"><span class="cell-main">История при всяко питие<span class="cell-sub">Камерата се отваря, щом запишеш питие</span></span><input type="checkbox" class="switch" id="storyOn" checked></label>
           <button type="button" class="cell" id="rename"><span class="cell-main">Име</span><span class="cell-val" id="nameVal"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
       </div>
       <div class="group"><button type="button" class="cell" id="leave" style="color:var(--tint);justify-content:center">Смени масата</button></div>
-      <p class="fine">Грамовете са сметнати при 40% алкохол. Едно стандартно питие е 10 г чист алкохол.<br>След чашка не се шофира.</p>
+      <p class="fine">Грамовете са по типичния градус: водка, ракия, уиски и джин 40%, вино 12%, бира 5%. Едно стандартно питие е 10 г чист алкохол.<br>След чашка не се шофира.</p>
     </section>
 
   </main>
@@ -394,6 +395,16 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     {name:'Пиян',desc:'Думите и краката вече се бавят.'},
     {name:'Зле',desc:'Вие ми се свят или ми се гади.'}
   ];
+  /* Видове питиета: градус и обичайни размери. Сървърът държи същите градуси за турнира. */
+  var KINDS=[
+    {id:'vodka',name:'Водка',abv:40,sizes:[25,50,100],def:50},
+    {id:'rakia',name:'Ракия',abv:40,sizes:[25,50,100],def:50},
+    {id:'whisky',name:'Уиски',abv:40,sizes:[25,50,100],def:50},
+    {id:'gin',name:'Джин',abv:40,sizes:[25,50,100],def:50},
+    {id:'beer',name:'Бира',abv:5,sizes:[330,500],def:500},
+    {id:'wine',name:'Вино',abv:12,sizes:[150,250],def:150}
+  ];
+  var KIND={};KINDS.forEach(function(k){KIND[k.id]=k});
   var ICONS={
     cheers:'<path d="M3.6 7.4l5.7-1.5 1.5 5.5a3 3 0 0 1-5.8 1.6z"/><path d="M7.8 14.9l1 3.7M6.4 19.3l4.7-1.3"/><path d="M20.4 7.4l-5.7-1.5-1.5 5.5a3 3 0 0 0 5.8 1.6z"/><path d="M16.2 14.9l-1 3.7M17.6 19.3l-4.7-1.3M12 2.6v1.8"/>',
     more:'<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
@@ -402,7 +413,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
   var AVA_COLORS=['#8E8E93','#5E7CE2','#30A46C','#C2681B','#A259D9','#D6456B','#2A9BB5'];
   var REDUCED=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  var st={mode:'local',uid:'local',key:'',name:'',room:'',roomName:'',rev:-1,size:50,entries:[],members:{},lb:null,skew:0,tab:'feed',seen:{}};
+  var st={mode:'local',uid:'local',key:'',name:'',room:'',roomName:'',rev:-1,kind:'vodka',sizes:{},entries:[],members:{},lb:null,skew:0,tab:'feed',seen:{}};
   var api=null;
   var $=function(id){return document.getElementById(id)};
 
@@ -493,17 +504,25 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     return 'преди '+h+' ч'+(r?' '+r+' мин':'');
   }
   function totals(list){
-    var n=0,ml=0,w=0;
-    list.forEach(function(e){if(e.type==='drink'){n++;ml+=Number(e.ml)||0}else if(e.type==='water')w++});
-    return {n:n,ml:ml,g:ml*0.4*0.789,w:w};
+    var n=0,ml=0,w=0,g=0;
+    list.forEach(function(e){
+      if(e.type==='drink'){var m=Number(e.ml)||0;n++;ml+=m;g+=m*kindOf(e).abv/100*0.789}
+      else if(e.type==='water')w++;
+    });
+    return {n:n,ml:ml,g:g,w:w};
   }
   function lastOf(list,type){for(var i=list.length-1;i>=0;i--)if(list[i].type===type)return list[i];return null}
-  function glasses(n){return n+(n===1?' чаша':' чаши')}
+  /* Записите отпреди избора на питие са водка. */
+  function kindOf(e){return KIND[e&&e.kind]||KIND.vodka}
+  function sizeOf(k){var s=st.sizes[k.id];return k.sizes.indexOf(s)>-1?s:k.def}
+  function nDrinks(n){return n+(n===1?' питие':' питиета')}
+  /* Чист алкохол в грамове от милилитри, приравнени към водка (така сървърът пази турнира). */
+  function gramsOf(eq){return Math.round(eq*0.4*0.789)}
   function people(n){return n+(n===1?' човек':' души')}
   function nameOf(uid){var m=st.members[uid];return (m&&m.name)||'Гост'}
   function own(uid){return st.entries.filter(function(e){return e.uid===uid})}
   function myTotals(){return totals(own(st.uid))}
-  /* Колко чаши подред без вода. */
+  /* Колко питиета подред без вода. */
   function dry(list){var n=0;for(var i=list.length-1;i>=0;i--){if(list[i].type==='water')break;if(list[i].type==='drink')n++}return n}
   function okImg(s){return typeof s==='string'&&s.indexOf('data:image/jpeg;base64,')===0&&s.length<=200000}
   /* Откъде се зарежда снимката към запис: от сървъра (онлайн) или от самия запис (само на това устройство). */
@@ -563,7 +582,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
 
     var gw=20*u,gh=23*u,gx=cx-gw/2,gy=y+10.5*u,inset=gw*0.14;
     function glass(){ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.lineTo(gx+gw-inset,gy+gh);ctx.lineTo(gx+inset,gy+gh);ctx.closePath()}
-    var level=Math.max(0.15,Math.min(1,s.ml/500))*0.88;   /* пълна при половин литър */
+    var level=Math.max(0.15,Math.min(1,s.g/158))*0.88;   /* пълна при алкохола в половин литър водка */
     ctx.save();glass();ctx.clip();
     ctx.fillStyle='rgba(120,190,255,.6)';ctx.fillRect(gx,gy+gh*(1-level),gw,gh*level);
     ctx.restore();
@@ -575,7 +594,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     ctx.textBaseline='middle';ctx.fillText(String(s.n),cx,gy+gh*0.52);
     ctx.textBaseline='alphabetic';
     ctx.font='600 '+(4.5*u)+'px '+sans;
-    ctx.fillText(glasses(s.n)+' · '+s.ml+' мл',cx,gy+gh+7.4*u);
+    ctx.fillText(nDrinks(s.n)+' · '+s.ml+' мл',cx,gy+gh+7.4*u);
     ctx.font='400 '+(3.5*u)+'px '+sans;ctx.globalAlpha=.85;
     ctx.fillText(Math.round(s.g)+' г алкохол · '+hm(Date.now()),cx,gy+gh+12.6*u);
     ctx.restore();
@@ -733,31 +752,41 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
   var afterDrink=null;
   function openCamera(wait){afterDrink=wait||null;$('cam').click()}
   function addDrink(withStory){
-    var saved=Promise.resolve(api.add({type:'drink',ml:st.size}));
+    var k=KIND[st.kind]||KIND.vodka;
+    var saved=Promise.resolve(api.add({type:'drink',kind:k.id,ml:sizeOf(k)}));
     buzz(12);
     if(withStory)openCamera(saved);
     saved.then(function(ok){
       var mine=own(st.uid),d=lastOf(mine,'drink');
       if(!ok||!d)return;
-      toast('Чаша №'+totals(mine).n+' е записана'+(dry(mine)>=2?'. Време е за вода.':''),{action:'Отмени',onAction:function(){api.remove(d.id)}});
+      toast('Питие №'+totals(mine).n+' е записано'+(dry(mine)>=2?'. Време е за вода.':''),{action:'Отмени',onAction:function(){api.remove(d.id)}});
       var n=$('statN');n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');
     });
   }
   function composeSheet(){
     Sheet.show('Ново',function(body){
-      var seg=el('div','seg');seg.setAttribute('role','group');seg.setAttribute('aria-label','Размер на чашата');
+      var kinds=el('div','kinds');kinds.setAttribute('role','group');kinds.setAttribute('aria-label','Питие');
+      var seg=el('div','seg');seg.setAttribute('role','group');seg.setAttribute('aria-label','Количество');
       var drink=el('button','btn primary');drink.type='button';
       function paint(){
-        [].forEach.call(seg.children,function(b){b.setAttribute('aria-pressed',String(Number(b.dataset.size)===st.size))});
-        drink.textContent='Чаша водка · '+st.size+' мл';
+        var k=KIND[st.kind]||KIND.vodka,size=sizeOf(k);
+        [].forEach.call(kinds.children,function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===k.id))});
+        seg.textContent='';
+        k.sizes.forEach(function(s){
+          var b=el('button',null,s+' мл');b.type='button';b.dataset.size=s;b.setAttribute('aria-pressed',String(s===size));
+          b.addEventListener('click',function(){st.sizes[k.id]=s;lsSet('vodka-sizes',JSON.stringify(st.sizes));paint()});
+          seg.appendChild(b);
+        });
+        drink.textContent='Запиши '+k.name.toLowerCase()+' · '+size+' мл';
       }
-      [25,50,100].forEach(function(s){
-        var b=el('button',null,s+' мл');b.type='button';b.dataset.size=s;
-        b.addEventListener('click',function(){setSize(s);paint()});seg.appendChild(b);
+      KINDS.forEach(function(k){
+        var b=el('button','kind',k.name);b.type='button';b.dataset.kind=k.id;
+        b.addEventListener('click',function(){st.kind=k.id;lsSet('vodka-kind',k.id);paint()});
+        kinds.appendChild(b);
       });
-      body.appendChild(seg);body.appendChild(drink);paint();
+      body.appendChild(kinds);body.appendChild(seg);body.appendChild(drink);paint();
       var story=$('storyOn').checked;
-      body.appendChild(el('p','hint',story?'Камерата ще се отвори за история с твоята чаша.':'Историите при чаша са изключени в „Аз“.'));
+      body.appendChild(el('p','hint',story?'Камерата ще се отвори за история с твоята чаша.':'Историите при питие са изключени в „Аз“.'));
       drink.addEventListener('click',function(){Sheet.hide();addDrink(story)});
       var row=el('div','row2'),water=button(row,'Вода'),snap=button(row,'История');
       water.style.color='var(--blue)';
@@ -788,7 +817,6 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
       return drink;
     });
   }
-  function setSize(s){st.size=s;lsSet('vodka-size',String(s));renderMe()}
 
   /* ---------- Лента: записите, подредени като публикации ---------- */
   function posts(){
@@ -797,10 +825,10 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
       var p;
       if(e.type==='drink'){
         count[e.uid]=(count[e.uid]||0)+1;
-        p={kind:'drink',ents:[e],uid:e.uid,t:e.t,ml:e.ml,k:count[e.uid],img:null};
+        p={kind:'drink',ents:[e],uid:e.uid,t:e.t,ml:e.ml,what:kindOf(e).name,k:count[e.uid],img:null};
       }else if(e.type==='photo'){
         var prev=lastBy[e.uid];
-        /* История, снимана веднага след чаша, върви в една публикация с нея. */
+        /* История, снимана веднага след питие, върви в една публикация с него. */
         if(prev&&prev.kind==='drink'&&!prev.img&&e.t-prev.t<180000){prev.img=e;prev.ents.push(e);return}
         p={kind:'story',ents:[e],uid:e.uid,t:e.t,img:e};
       }else if(e.type==='mood'&&MOODS[e.level]){
@@ -839,7 +867,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
       var more=el('button','more');more.type='button';more.setAttribute('aria-label','Изтрий моята публикация от '+hm(p.t));
       more.appendChild(icon('more',20));
       more.addEventListener('click',function(){
-        confirmSheet('Изтриване','Публикацията ще изчезне за цялата маса'+(p.kind==='drink'?' и чашата няма да се брои.':'.'),'Изтрий',function(){
+        confirmSheet('Изтриване','Публикацията ще изчезне за цялата маса'+(p.kind==='drink'?' и питието няма да се брои.':'.'),'Изтрий',function(){
           p.ents.slice().reverse().forEach(function(e){api.remove(e.id)});
         });
       });
@@ -848,7 +876,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     main.appendChild(head);
     var text=el('div','post-text'),d;
     if(p.kind==='drink'){
-      text.appendChild(document.createTextNode('Чаша №'+p.k+' '));text.appendChild(el('span','dim num','· '+p.ml+' мл'));
+      text.appendChild(document.createTextNode(p.what+' '));text.appendChild(el('span','dim num','· '+p.ml+' мл · №'+p.k));
     }else if(p.kind==='water'){
       d=el('span','dot');d.style.setProperty('--d','var(--blue)');text.appendChild(d);text.appendChild(document.createTextNode('Чаша вода'));
     }else if(p.kind==='mood'){
@@ -874,17 +902,17 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     $('feedTitle').textContent=st.mode==='online'?(st.roomName||'Маса'):'Моята сметка';
     var uids=memberIds(),all=totals(st.entries),mood=lastOf(own(st.uid),'mood');
     $('feedSub').textContent=st.mode==='online'
-      ?people(uids.length)+' · '+glasses(all.n)+' · '+all.ml+' мл'
-      :'Само на това устройство · '+glasses(all.n);
+      ?people(uids.length)+' · '+nDrinks(all.n)+' · '+Math.round(all.g)+' г алкохол'
+      :'Само на това устройство · '+nDrinks(all.n);
     $('inviteTop').hidden=st.mode!=='online';
     $('careFeed').hidden=!(mood&&mood.level===4);
     var list=posts(),feed=$('feed');
     reconcile(feed,list,function(p){return p.ents[0].id},function(p){
-      return [nameOf(p.uid),p.kind,p.ml,p.k,p.level,p.note,p.img?p.img.id:'',postCheers(p).join(','),p.uid===st.uid,st.uid,avaSig(p.uid)].join('|');
+      return [nameOf(p.uid),p.kind,p.what,p.ml,p.k,p.level,p.note,p.img?p.img.id:'',postCheers(p).join(','),p.uid===st.uid,st.uid,avaSig(p.uid)].join('|');
     },buildPost);
     if(!list.length){
       var e=el('li','empty');e.appendChild(el('b',null,'Още е тихо'));
-      e.appendChild(document.createTextNode('Натисни плюса долу, за да запишеш първата чаша.'));feed.appendChild(e);
+      e.appendChild(document.createTextNode('Натисни плюса долу, за да запишеш първото питие.'));feed.appendChild(e);
     }
     renderStories();
   }
@@ -1067,12 +1095,12 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
   }
   function renderPeople(){
     var uids=memberIds(),all=totals(st.entries);
-    $('peopleSub').textContent=people(uids.length)+' на масата · общо '+glasses(all.n)+' · '+all.ml+' мл';
+    $('peopleSub').textContent=people(uids.length)+' на масата · общо '+nDrinks(all.n)+' · '+Math.round(all.g)+' г алкохол';
     $('codeGroup').hidden=st.mode!=='online';
     $('codeText').textContent=st.room;
     reconcile($('people'),uids,function(u){return u},function(u){
       var o=own(u),t=totals(o),m=lastOf(o,'mood'),ld=lastOf(o,'drink');
-      return [nameOf(u),t.n,t.ml,m?m.id:'',ld?ld.id:'',avaSig(u),u===st.uid].join('|');
+      return [nameOf(u),t.n,Math.round(t.g),m?m.id:'',ld?ld.id:'',avaSig(u),u===st.uid].join('|');
     },function(u){
       var o=own(u),t=totals(o),m=lastOf(o,'mood'),ld=lastOf(o,'drink');
       var c=el('div','cell has-ava'),main=el('span','cell-main'),title=el('span','cell-title',nameOf(u)),sub=el('span','cell-sub');
@@ -1082,9 +1110,9 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
       if(m&&MOODS[m.level]){
         var d=el('span','dot');d.style.setProperty('--d','var(--m'+m.level+')');sub.appendChild(d);
         sub.appendChild(document.createTextNode(MOODS[m.level].name+(m.note?' · „'+m.note+'“':'')));
-      }else sub.textContent=ld?'Последна чаша в '+hm(ld.t):'Още без чаша';
+      }else sub.textContent=ld?kindOf(ld).name+' в '+hm(ld.t):'Още без питие';
       main.appendChild(title);main.appendChild(sub);c.appendChild(main);
-      var val=el('span','cell-val num');val.appendChild(el('b',null,String(t.n)));val.appendChild(el('small',null,t.ml+' мл'));
+      var val=el('span','cell-val num');val.appendChild(el('b',null,String(t.n)));val.appendChild(el('small',null,Math.round(t.g)+' г'));
       c.appendChild(val);
       return c;
     });
@@ -1099,7 +1127,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     main.appendChild(title);
     var bar=el('div','rank-bar'),fill=el('i');fill.style.transform='scaleX('+clamp(t.ml/Math.max(1,max),0.02,1)+')';
     bar.appendChild(fill);main.appendChild(bar);c.appendChild(main);
-    var val=el('span','cell-val num');val.appendChild(el('b',null,t.ml+' мл'));val.appendChild(el('small',null,glasses(t.n)));
+    var val=el('span','cell-val num');val.appendChild(el('b',null,gramsOf(t.ml)+' г'));val.appendChild(el('small',null,nDrinks(t.n)));
     c.appendChild(val);
     return c;
   }
@@ -1124,7 +1152,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     $('roundTime').textContent=hm(lb.start)+' – '+hm(lb.end);
     $('roundLeft').textContent=left>1?'остават '+left+' мин':left===1?'последна минута':'кръгът свърши';
     $('roundBar').style.transform='scaleX('+clamp((now-lb.start)/(lb.end-lb.start),0,1)+')';
-    boardList($('board'),lb.tables||[],'Още никой не е пил този час','Първата записана чаша води класирането.');
+    boardList($('board'),lb.tables||[],'Още никой не е пил този час','Първото записано питие води класирането.');
     var last=lb.last||[];
     $('lastWrap').hidden=!last.length;
     boardList($('last'),last);
@@ -1146,21 +1174,31 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
       var d=el('span','dot');d.style.setProperty('--d','var(--m'+mood.level+')');mm.appendChild(d);
       mm.appendChild(document.createTextNode(MOODS[mood.level].name+' от '+hm(mood.t)+'. '+MOODS[mood.level].desc));
     }else mm.textContent='Как си? Отбележи го от плюса.';
-    $('statN').textContent=t.n;$('statNWord').textContent=t.n===1?'чаша водка':'чаши водка';
+    $('statN').textContent=t.n;$('statNWord').textContent=t.n===1?'питие':'питиета';
     $('statMl').textContent=t.ml;$('statG').textContent=Math.round(t.g);
     $('statStd').textContent=(t.g/10).toFixed(1).replace('.',',');$('statW').textContent=t.w;$('statWWord').textContent=t.w===1?'чаша вода':'чаши вода';
     var pace='Вечерта още не е започнала';
     if(drinks.length){
-      pace='Последна чаша '+agoLong(drinks[drinks.length-1].t);
+      pace='Последно питие '+agoLong(drinks[drinks.length-1].t);
       if(drinks.length>=2){
         var per=Math.round((drinks[drinks.length-1].t-drinks[0].t)/60000/(drinks.length-1));
-        pace+=', средно по една на '+(per<1?'по\u2011малко от минута':per+' мин');
+        pace+=', средно по едно на '+(per<1?'по\u2011малко от минута':per+' мин');
       }
     }
     $('pace').textContent=pace;
     $('waterHint').hidden=dry(mine)<2;
     $('care').hidden=!(mood&&mood.level===4);
-    [].forEach.call($('sizeSeg').children,function(b){b.setAttribute('aria-pressed',String(Number(b.dataset.size)===st.size))});
+    /* Какво съм пил, по видове. */
+    var mix=KINDS.map(function(k){
+      var l=drinks.filter(function(e){return kindOf(e)===k});
+      return {k:k,n:l.length,ml:l.reduce(function(a,e){return a+(Number(e.ml)||0)},0)};
+    }).filter(function(m){return m.n});
+    $('mixWrap').hidden=!mix.length;
+    reconcile($('mix'),mix,function(m){return m.k.id},function(m){return m.n+'|'+m.ml},function(m){
+      var c=el('div','cell');c.appendChild(el('span','cell-main',m.k.name));
+      c.appendChild(el('span','cell-val num',m.n+' × · '+m.ml+' мл'));
+      return c;
+    });
     $('leave').textContent=st.mode==='online'?'Смени масата':'Изчисти сметката';
   }
 
@@ -1356,11 +1394,10 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     $('cam').addEventListener('change',function(){
       var f=this.files&&this.files[0],wait=afterDrink;this.value='';afterDrink=null;
       if(!f)return;
-      /* Чака чашата да се запише, за да я има в статистиката върху снимката. */
+      /* Чака питието да се запише, за да я има в статистиката върху снимката. */
       Promise.resolve(wait).then(function(){return compose(f)}).then(function(img){return api.add({type:'photo',img:img})})
         .catch(function(err){toast(err.message,{error:true})});
     });
-    [].forEach.call($('sizeSeg').children,function(b){b.addEventListener('click',function(){setSize(Number(b.dataset.size))})});
     $('storyOn').checked=lsGet('vodka-story')!=='0';
     $('storyOn').addEventListener('change',function(){lsSet('vodka-story',this.checked?'1':'0')});
     $('rename').addEventListener('click',function(){
@@ -1389,7 +1426,9 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
   }
 
   function boot(){
-    var s=Number(lsGet('vodka-size'));if([25,50,100].indexOf(s)>-1)st.size=s;
+    try{var sz=JSON.parse(lsGet('vodka-sizes')||'{}');if(sz&&typeof sz==='object')st.sizes=sz}catch(e){}
+    var old=Number(lsGet('vodka-size'));if(!st.sizes.vodka&&old)st.sizes.vodka=old;
+    if(KIND[lsGet('vodka-kind')])st.kind=lsGet('vodka-kind');
     st.name=cleanName(lsGet('vodka-name')||'');
     try{var seen=JSON.parse(lsGet('vodka-seen')||'{}');if(seen&&typeof seen==='object')st.seen=seen}catch(e){}
     var r=(new URLSearchParams(location.search).get('r')||'').toUpperCase();

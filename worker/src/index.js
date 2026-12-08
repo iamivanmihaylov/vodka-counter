@@ -5,7 +5,7 @@
 //   GET    /rooms/{code}?rev=N        room state, or {rev, same:true} when nothing changed since rev N;
 //                                     always carries the leaderboard as "lb"
 //   PUT    /rooms/{code}/me           {name}                      sit down / rename      (needs key)
-//   POST   /rooms/{code}/entries      {type, ml?, level?, note?, img?}                   (needs key)
+//   POST   /rooms/{code}/entries      {type, kind?, ml?, level?, note?, img?}            (needs key)
 //   DELETE /rooms/{code}/entries/{id} only the author's own entry                        (needs key)
 //   PUT    /rooms/{code}/entries/{id}/cheer   say "cheers" to an entry                 (needs key)
 //   DELETE /rooms/{code}/entries/{id}/cheer   take it back                             (needs key)
@@ -23,6 +23,20 @@ const MAX_ENTRIES = 3000;
 const MAX_MEMBERS = 60;
 const HOUR = 3600000;
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// What a drink entry can be: typical strength (% alcohol) and the amounts accepted, in ml.
+const KINDS = {
+  vodka: { abv: 40, min: 20, max: 200 },
+  rakia: { abv: 40, min: 20, max: 200 },
+  whisky: { abv: 40, min: 20, max: 200 },
+  gin: { abv: 40, min: 20, max: 200 },
+  beer: { abv: 5, min: 100, max: 1000 },
+  wine: { abv: 12, min: 50, max: 500 },
+};
+
+// A drink as ml of vodka with the same pure alcohol. Entries from before kinds existed are vodka.
+function vodkaMl(kind, ml) {
+  return Math.round(((ml || 0) * (KINDS[kind] || KINDS.vodka).abv) / 40);
+}
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -75,7 +89,8 @@ function bump(db, room) {
   return db.prepare('UPDATE rooms SET rev = rev + 1 WHERE code = ?1').bind(room);
 }
 
-// The tournament: every clock hour is a round, tables are ranked by the vodka logged in that hour.
+// The tournament: every clock hour is a round, tables are ranked by the pure alcohol logged in that hour.
+// "hourly.ml" is that alcohol expressed as ml of vodka, so drinks of different strength compare fairly.
 // Totals per table and hour are kept in "hourly" as drinks come and go, so reading the board is cheap.
 // Room codes never leave through the board: a table can only be joined by someone who has its code.
 function boardQueries(db, now) {
@@ -122,7 +137,7 @@ async function getRoom(db, room, url) {
   if (url.searchParams.get('rev') === String(row.rev)) return json({ rev: row.rev, same: true, lb });
   const [members, entries, cheers] = await db.batch([
     db.prepare('SELECT uid, name, joined FROM members WHERE room = ?1 ORDER BY joined, uid').bind(room),
-    db.prepare('SELECT id, uid, type, t, ml, level, note FROM entries WHERE room = ?1 ORDER BY id').bind(room),
+    db.prepare('SELECT id, uid, type, t, kind, ml, level, note FROM entries WHERE room = ?1 ORDER BY id').bind(room),
     db.prepare('SELECT entry_id, uid FROM cheers WHERE room = ?1').bind(room),
   ]);
   const by = {};
@@ -169,12 +184,16 @@ async function postEntry(db, room, request) {
   const uid = await uidOf(request);
   const data = await body(request);
   const type = data.type;
+  let kind = null;
   let ml = null;
   let level = null;
   let note = null;
   let jpeg = null;
   if (type === 'drink') {
-    if (!Number.isInteger(data.ml) || data.ml < 20 || data.ml > 100) throw new HttpError(400, 'ml must be a whole number from 20 to 100');
+    kind = data.kind == null ? 'vodka' : data.kind;
+    const k = Object.hasOwn(KINDS, kind) ? KINDS[kind] : null;
+    if (!k) throw new HttpError(400, 'unknown kind of drink');
+    if (!Number.isInteger(data.ml) || data.ml < k.min || data.ml > k.max) throw new HttpError(400, `ml must be a whole number from ${k.min} to ${k.max}`);
     ml = data.ml;
   } else if (type === 'mood') {
     if (!Number.isInteger(data.level) || data.level < 0 || data.level > 4) throw new HttpError(400, 'level must be 0 to 4');
@@ -198,8 +217,8 @@ async function postEntry(db, room, request) {
 
   const now = Date.now();
   const ins = await db
-    .prepare('INSERT INTO entries (room, uid, type, t, ml, level, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id')
-    .bind(room, uid, type, now, ml, level, note)
+    .prepare('INSERT INTO entries (room, uid, type, t, ml, level, note, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING id')
+    .bind(room, uid, type, now, ml, level, note, kind)
     .first();
   const after = [bump(db, room)];
   if (jpeg) after.unshift(db.prepare('INSERT INTO photos (entry_id, room, jpeg) VALUES (?1, ?2, ?3)').bind(ins.id, room, jpeg));
@@ -207,7 +226,7 @@ async function postEntry(db, room, request) {
     after.unshift(
       db
         .prepare('INSERT INTO hourly (room, hour, ml, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT(room, hour) DO UPDATE SET ml = ml + excluded.ml, n = n + 1')
-        .bind(room, Math.floor(now / HOUR), ml)
+        .bind(room, Math.floor(now / HOUR), vodkaMl(kind, ml))
     );
   }
   await db.batch(after);
@@ -217,7 +236,7 @@ async function postEntry(db, room, request) {
 async function deleteEntry(db, room, id, request) {
   const uid = await uidOf(request);
   const gone = await db
-    .prepare('DELETE FROM entries WHERE id = ?1 AND room = ?2 AND uid = ?3 RETURNING type, t, ml')
+    .prepare('DELETE FROM entries WHERE id = ?1 AND room = ?2 AND uid = ?3 RETURNING type, t, ml, kind')
     .bind(id, room, uid)
     .first();
   if (!gone) throw new HttpError(404, 'no such entry of yours');
@@ -228,7 +247,7 @@ async function deleteEntry(db, room, id, request) {
   ];
   if (gone.type === 'drink') {
     after.unshift(
-      db.prepare('UPDATE hourly SET ml = ml - ?3, n = n - 1 WHERE room = ?1 AND hour = ?2').bind(room, Math.floor(gone.t / HOUR), gone.ml || 0)
+      db.prepare('UPDATE hourly SET ml = ml - ?3, n = n - 1 WHERE room = ?1 AND hour = ?2').bind(room, Math.floor(gone.t / HOUR), vodkaMl(gone.kind, gone.ml))
     );
   }
   await db.batch(after);
