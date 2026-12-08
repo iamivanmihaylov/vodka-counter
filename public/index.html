@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Маса за водка</title>
+<meta name="description" content="Общ брояч на чаши водка за цялата маса. Всеки добавя своите чаши и как се чувства.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Yeseva+One&display=swap" rel="stylesheet">
+<style>
+/* План: тясна колона като барова сметка. Етикет с голямо число горе, чертички, едно силно червено за действието, всичко друго в студено сиво-синьо. */
+:root{--bg:#E8EEF2;--card:#F6F9FB;--ink:#0F1F2C;--mute:#566775;--line:#C3CFD8;--accent:#B5122E;--on-accent:#FFFFFF;--water:#1D6CA3;
+--m0:#2B7A69;--m1:#5A8A36;--m2:#B07C0C;--m3:#C25A1B;--m4:#B5122E;
+--f-display:'Yeseva One',Georgia,'Times New Roman',serif;--f-body:'Golos Text',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0A141C;--card:#111F2A;--ink:#E3EBF1;--mute:#8C9EAC;--line:#263746;--accent:#F0566B;--on-accent:#1B0509;--water:#62B4EA;--m0:#4FB9A2;--m1:#93C267;--m2:#E0B13F;--m3:#EE8B4C;--m4:#F0566B}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:20px}
+h1,h2{margin:0;text-wrap:balance}
+h2{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.banner{border:1px solid var(--line);border-left:4px solid var(--water);background:var(--card);border-radius:8px;padding:10px 12px;font-size:14px}
+.banner.err{border-left-color:var(--m4)}
+
+.gate{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 16px;display:flex;flex-direction:column;gap:12px}
+.gate h1{font-family:var(--f-display);font-weight:400;font-size:28px}
+.gate p{margin:0;color:var(--mute)}
+.field{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px 14px;min-height:48px}
+.field::placeholder{color:var(--mute)}
+
+.label{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px}
+.label-in{border:2px solid var(--ink);border-radius:3px;padding:18px 16px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);min-height:1.45em}
+.count{font-family:var(--f-display);font-size:clamp(96px,34vw,150px);line-height:.95}
+.count.bump{animation:bump .28s ease-out}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+.label h1{font-family:var(--f-display);font-weight:400;font-size:22px;letter-spacing:.02em;overflow-wrap:anywhere}
+.tally{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;min-height:38px;margin-top:8px;color:var(--accent)}
+.tally svg{width:44px;height:36px;display:block}
+.tally-empty{font-size:14px;color:var(--mute);align-self:center}
+.pace{font-size:14px;color:var(--mute);min-height:1.45em}
+
+.actions{display:flex;flex-direction:column;gap:12px}
+.sizes{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.small{font-size:14px;color:var(--mute)}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;padding:10px 16px;min-height:44px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.add{border:0;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:20px;padding:20px 16px;min-height:68px;box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.add:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.row2{display:flex;gap:10px;flex-wrap:wrap}
+.row2 .ghost,.confirm .ghost{flex:1 1 150px}
+.ghost{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 14px;min-height:48px;font-weight:500}
+.ghost.water{color:var(--water);border-color:var(--water)}
+.ghost:disabled{opacity:.45;cursor:default}
+.hint{font-size:14px;color:var(--water);border-left:3px solid var(--water);padding:2px 0 2px 10px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.stat{padding:12px 10px;text-align:center;min-width:0}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat b{display:block;font-family:var(--f-display);font-weight:400;font-size:26px;line-height:1.1}
+.stat span{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.fine{font-size:12px;color:var(--mute);margin:6px 2px 0}
+
+.mood{display:flex;flex-direction:column;gap:12px}
+.mood-now{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--mc,var(--line));border-radius:10px;padding:12px 14px}
+.mood-now strong{font-family:var(--f-display);font-weight:400;font-size:24px;display:block;color:var(--mc,var(--ink))}
+.mood-now small{font-size:14px;color:var(--mute)}
+.meter{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
+.meter i{height:6px;border-radius:3px;background:var(--line)}
+.meter i.on{background:var(--mc)}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.chip{border:1px solid var(--line);border-bottom:4px solid var(--c);background:var(--card);border-radius:8px;padding:12px 2px;min-height:52px;font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.chip[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:var(--bg);font-weight:700}
+@media (max-width:400px){.chips{grid-template-columns:repeat(3,1fr)}}
+.care{border:2px solid var(--m4);border-radius:10px;padding:12px 14px;font-size:15px}
+.care b{color:var(--m4)}
+
+.table{display:flex;flex-direction:column;gap:10px}
+.people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.person{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--pc,var(--line));border-radius:10px;padding:10px 14px}
+.person .who{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.person .who em{font-style:normal;font-weight:400;color:var(--mute);font-size:14px}
+.person .n{font-family:var(--f-display);font-size:24px;line-height:1}
+.person .sub{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.person .sub b{color:var(--pc,var(--mute));font-weight:700}
+.person.has-ava{grid-template-columns:44px 1fr auto}
+.person.has-ava .sub{grid-column:2/-1}
+.ava{grid-row:1/3;width:44px;height:44px;border-radius:50%;object-fit:cover;align-self:center;background:var(--line)}
+.sum{font-size:14px;color:var(--mute)}
+.shot{display:block;width:100%;max-width:240px;height:auto;border-radius:8px;margin-top:8px;border:1px solid var(--line)}
+
+.log{display:flex;flex-direction:column;gap:10px}
+.log ol{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.log li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;padding:10px 6px 10px 14px;min-height:44px}
+.log li+li{border-top:1px dashed var(--line)}
+.log time{font-size:14px;color:var(--mute)}
+.log .what{min-width:0;overflow-wrap:anywhere}
+.log .what em{font-style:normal;color:var(--mute);font-size:14px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--d,var(--ink));margin-right:8px}
+.del{border:0;background:transparent;color:var(--mute);min-width:40px;min-height:36px;font-size:18px;line-height:1;border-radius:6px}
+.empty{display:block!important;padding:14px!important;color:var(--mute);font-size:14px}
+
+.end{display:flex;flex-direction:column;gap:12px}
+.confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.confirm span{flex:1 1 100%;font-size:14px}
+.foot{font-size:12px;color:var(--mute);margin:0}
+</style>
+</head>
+<body>
+<main>
+
+<div class="banner" id="banner" hidden></div>
+
+<!-- Вход: нова маса -->
+<section class="gate" id="lobby" hidden>
+  <h1>Маса за водка</h1>
+  <p>Отвори маса, прати линка на приятелите и всеки брои своите чаши и отбелязва как се чувства.</p>
+  <button type="button" class="add" id="newRoom">Отвори нова маса</button>
+</section>
+
+<!-- Вход: име -->
+<form class="gate" id="nameGate" hidden>
+  <h1>Как да те пишем на сметката?</h1>
+  <label for="nameInput" class="small">Име или прякор, до 24 знака</label>
+  <input class="field" id="nameInput" type="text" maxlength="24" autocomplete="nickname" required placeholder="напр. Иван">
+  <button type="submit" class="add" id="nameSave">Сядам на масата</button>
+</form>
+
+<div id="app" hidden style="display:flex;flex-direction:column;gap:20px">
+
+<section class="label" aria-label="Моят брояч">
+  <div class="label-in">
+    <div class="eyebrow" id="eyebrow"></div>
+    <div class="count num" id="count" aria-live="polite">0</div>
+    <h1 id="countWord">чаши водка</h1>
+    <div class="tally" id="tally" aria-hidden="true"></div>
+    <div class="pace" id="pace"></div>
+  </div>
+</section>
+
+<section class="actions" aria-label="Действия">
+  <div class="sizes">
+    <span class="small" id="sizeLabel">Размер на чашата</span>
+    <div class="seg" role="group" aria-labelledby="sizeLabel">
+      <button type="button" id="size25" aria-pressed="false">25 мл</button>
+      <button type="button" id="size50" aria-pressed="true">50 мл</button>
+      <button type="button" id="size100" aria-pressed="false">100 мл</button>
+    </div>
+  </div>
+  <button type="button" class="add" id="addDrink">+ 1 чаша (50 мл)</button>
+  <div class="row2">
+    <button type="button" class="ghost water" id="addWater">+ чаша вода</button>
+    <button type="button" class="ghost" id="undo" disabled>Върни последното ми</button>
+  </div>
+  <button type="button" class="ghost" id="snap">Снимай ме</button>
+  <input id="cam" type="file" accept="image/*" capture="user" hidden aria-label="Снимка от камерата">
+  <div class="small" id="snapInfo">Снимката се вижда от всички на масата. Можеш да я изтриеш от дневника.</div>
+  <div class="hint" id="waterHint" hidden>Две чаши подред без вода. Време е за една.</div>
+</section>
+
+<section aria-label="Моето общо за вечерта">
+  <div class="stats">
+    <div class="stat"><b class="num" id="statMl">0</b><span>мл водка</span></div>
+    <div class="stat"><b class="num" id="statG">0</b><span>г чист алкохол</span></div>
+    <div class="stat"><b class="num" id="statStd">0</b><span>стандартни питиета</span></div>
+  </div>
+  <p class="fine">Сметнато при 40% алкохол. Едно стандартно питие е 10 г чист алкохол.</p>
+</section>
+
+<section class="mood" aria-labelledby="moodH">
+  <h2 id="moodH">Как се чувствам сега</h2>
+  <div class="mood-now" id="moodNow">
+    <strong id="moodName">Още не е отбелязано</strong>
+    <small id="moodMeta">Избери едно от петте по-долу.</small>
+    <div class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <label for="note" class="small">Бележка към отметката (по желание)</label>
+  <input class="field" id="note" type="text" maxlength="120" autocomplete="off" placeholder="напр. гладен съм, вече ми се пее">
+  <div class="chips" role="group" aria-labelledby="moodH">
+    <button type="button" class="chip" id="mood0" aria-pressed="false" style="--c:var(--m0)">Трезвен</button>
+    <button type="button" class="chip" id="mood1" aria-pressed="false" style="--c:var(--m1)">Загрявам</button>
+    <button type="button" class="chip" id="mood2" aria-pressed="false" style="--c:var(--m2)">Весел</button>
+    <button type="button" class="chip" id="mood3" aria-pressed="false" style="--c:var(--m3)">Пиян</button>
+    <button type="button" class="chip" id="mood4" aria-pressed="false" style="--c:var(--m4)">Зле</button>
+  </div>
+  <div class="care" id="care" hidden><b>Стига за тази вечер.</b> Пий вода, хапни нещо и не оставай сам. Ако някой не може да бъде събуден или диша бавно и неравно, обади се на 112.</div>
+</section>
+
+<section class="table" aria-labelledby="tableH">
+  <h2 id="tableH">Масата</h2>
+  <ul class="people" id="people"></ul>
+  <div class="sum num" id="tableSum"></div>
+  <button type="button" class="ghost" id="invite">Покани приятели с линк</button>
+  <input class="field" id="inviteUrl" type="text" readonly hidden aria-label="Линк към масата">
+</section>
+
+<section class="log" aria-labelledby="logH">
+  <h2 id="logH">Дневник на вечерта</h2>
+  <ol id="log"></ol>
+</section>
+
+<section class="end" aria-label="Край на вечерта">
+  <div class="row2">
+    <button type="button" class="ghost" id="rename">Смени името ми</button>
+    <button type="button" class="ghost" id="reset">Нова маса</button>
+  </div>
+  <div class="confirm" id="confirm" hidden>
+    <span id="confirmText"></span>
+    <button type="button" class="ghost" id="resetYes">Да, нова маса</button>
+    <button type="button" class="ghost" id="resetNo">Отказ</button>
+  </div>
+  <p class="foot">След чашка не се шофира.</p>
+</section>
+
+</div>
+</main>
+
+<script src="firebase-config.js"></script>
+<script>
+(function(){
+  'use strict';
+  var SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+  var MOODS=[
+    {name:'Трезвен',desc:'Главата е ясна.'},
+    {name:'Загрявам',desc:'Топло ми е, още съм си аз.'},
+    {name:'Весел',desc:'Настроението е горе, езикът е развързан.'},
+    {name:'Пиян',desc:'Думите и краката вече се бавят.'},
+    {name:'Зле',desc:'Вие ми се свят или ми се гади.'}
+  ];
+  var st={mode:'local',uid:'local',name:'',room:'',size:50,entries:[],members:{}};
+  var api=null,fb=null,db=null,joined=false;
+  var $=function(id){return document.getElementById(id)};
+
+  function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+
+  function banner(text,isErr){
+    var b=$('banner');b.textContent=text||'';b.hidden=!text;b.className='banner'+(isErr?' err':'');
+  }
+  function fail(err){
+    var code=(err&&err.code)||'',msg='Нещо се обърка: '+((err&&err.message)||err);
+    if(/operation-not-allowed|admin-restricted-operation/.test(code))msg='Във Firebase не е включен анонимният вход (Authentication → Sign-in method → Anonymous).';
+    else if(/permission[-_]denied/i.test(code+' '+(err&&err.message)))msg='Базата отказа достъп. Провери дали правилата от database.rules.json са публикувани.';
+    else if(/network/i.test(code))msg='Няма връзка с Firebase. Провери интернета и опитай пак.';
+    banner(msg,true);
+  }
+  function show(id){['lobby','nameGate','app'].forEach(function(x){$(x).hidden=x!==id})}
+
+  function hm(t){return new Date(t).toLocaleTimeString('bg-BG',{hour:'2-digit',minute:'2-digit'})}
+  function ago(t){
+    var m=Math.max(0,Math.round((Date.now()-t)/60000));
+    if(m<1)return 'току-що';
+    if(m<60)return 'преди '+m+' мин';
+    var h=Math.floor(m/60),r=m%60;
+    return 'преди '+h+' ч'+(r?' '+r+' мин':'');
+  }
+  function totals(list){
+    var n=0,ml=0;
+    list.forEach(function(e){if(e.type==='drink'){n++;ml+=Number(e.ml)||0}});
+    return {n:n,ml:ml,g:ml*0.4*0.789};
+  }
+  function lastOf(list,type){for(var i=list.length-1;i>=0;i--)if(list[i].type===type)return list[i];return null}
+  function glasses(n){return n+(n===1?' чаша':' чаши')}
+  function nameOf(uid){var m=st.members[uid];return (m&&m.name)||'Гост'}
+  function okImg(s){return typeof s==='string'&&s.indexOf('data:image/jpeg;base64,')===0&&s.length<=200000}
+  /* Смалява снимката до малък JPEG, за да се побере в базата. */
+  function shrink(file){
+    return new Promise(function(resolve,reject){
+      var url=URL.createObjectURL(file),img=new Image();
+      img.onload=function(){
+        var tries=[[480,0.6],[400,0.5],[320,0.45],[240,0.4]],out='';
+        for(var i=0;i<tries.length;i++){
+          var k=Math.min(1,tries[i][0]/Math.max(img.naturalWidth,img.naturalHeight));
+          var c=document.createElement('canvas');
+          c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
+          c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+          out=c.toDataURL('image/jpeg',tries[i][1]);
+          if(out.length<=150000)break;
+        }
+        URL.revokeObjectURL(url);
+        okImg(out)?resolve(out):reject(new Error('Снимката е твърде голяма.'));
+      };
+      img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Този файл не се чете като снимка.'))};
+      img.src=url;
+    });
+  }
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+  function tallyGroup(k,seed){
+    var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 44 36');
+    function line(x1,y1,x2,y2){
+      var l=document.createElementNS(ns,'line');
+      l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+      l.setAttribute('stroke','currentColor');l.setAttribute('stroke-width','3');l.setAttribute('stroke-linecap','round');
+      svg.appendChild(l);
+    }
+    for(var i=0;i<Math.min(k,4);i++){
+      var j=((seed*7+i*13)%5)-2;
+      line(8+i*9+j*0.5,4+(j+2)*0.5,8+i*9-j*0.6,32-(2-j)*0.4);
+    }
+    if(k>=5)line(2,27,42,9);
+    return svg;
+  }
+
+  var lastCount=-1;
+  function render(){
+    if($('app').hidden)return;
+    var mine=st.entries.filter(function(e){return e.uid===st.uid});
+    var t=totals(mine),drinks=mine.filter(function(e){return e.type==='drink'});
+
+    var day=new Date().toLocaleDateString('bg-BG',{day:'numeric',month:'long'});
+    $('eyebrow').textContent=(st.mode==='firebase'?'Маса '+st.room:'Сметка')+' · '+day;
+    $('count').textContent=t.n;
+    $('countWord').textContent=(t.n===1?'чаша водка':'чаши водка')+' за '+st.name;
+    if(lastCount>-1&&t.n>lastCount){var c=$('count');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
+    lastCount=t.n;
+
+    var tally=$('tally');tally.textContent='';
+    if(!t.n)tally.appendChild(el('span','tally-empty','Още няма чертички'));
+    for(var g=0;g*5<t.n;g++)tally.appendChild(tallyGroup(Math.min(5,t.n-g*5),g));
+
+    var pace='Вечерта още не е започнала';
+    if(drinks.length){
+      pace='Последна чаша '+ago(drinks[drinks.length-1].t);
+      if(drinks.length>=2){
+        var per=Math.round((drinks[drinks.length-1].t-drinks[0].t)/60000/(drinks.length-1));
+        pace+=' · средно по една на '+(per<1?'по-малко от минута':per+' мин');
+      }
+    }
+    $('pace').textContent=pace;
+
+    [25,50,100].forEach(function(s){$('size'+s).setAttribute('aria-pressed',String(st.size===s))});
+    $('addDrink').textContent='+ 1 чаша ('+st.size+' мл)';
+    $('undo').disabled=!mine.length;
+
+    var sinceWater=0;
+    for(var i=mine.length-1;i>=0;i--){if(mine[i].type==='water')break;if(mine[i].type==='drink')sinceWater++}
+    $('waterHint').hidden=sinceWater<2;
+
+    $('statMl').textContent=t.ml;
+    $('statG').textContent=Math.round(t.g);
+    $('statStd').textContent=(t.g/10).toFixed(1).replace('.',',');
+
+    var last=lastOf(mine,'mood'),now=$('moodNow'),bars=$('meter').children;
+    for(var b=0;b<5;b++)bars[b].className=last&&b<=last.level?'on':'';
+    for(var m=0;m<5;m++)$('mood'+m).setAttribute('aria-pressed',String(!!last&&last.level===m));
+    if(last&&MOODS[last.level]){
+      now.style.setProperty('--mc','var(--m'+last.level+')');
+      $('moodName').textContent=MOODS[last.level].name;
+      $('moodMeta').textContent=MOODS[last.level].desc+' Отбелязано в '+hm(last.t)+', '+ago(last.t)+'.';
+    }else{
+      now.style.removeProperty('--mc');
+      $('moodName').textContent='Още не е отбелязано';
+      $('moodMeta').textContent='Избери едно от петте по-долу.';
+    }
+    $('care').hidden=!(last&&last.level===4);
+
+    /* Масата: подредена по реда на сядане, не по изпито. */
+    var uids=Object.keys(st.members);
+    st.entries.forEach(function(e){if(uids.indexOf(e.uid)<0)uids.push(e.uid)});
+    uids.sort(function(a,b){
+      var ja=(st.members[a]&&st.members[a].joined)||0,jb=(st.members[b]&&st.members[b].joined)||0;
+      return ja-jb||nameOf(a).localeCompare(nameOf(b),'bg');
+    });
+    var people=$('people');people.textContent='';
+    uids.forEach(function(uid){
+      var own=st.entries.filter(function(e){return e.uid===uid}),tt=totals(own);
+      var mood=lastOf(own,'mood'),ld=lastOf(own,'drink');
+      var li=el('li','person'),who=el('span','who',nameOf(uid)),ph=lastOf(own,'photo');
+      if(ph&&okImg(ph.img)){
+        var av=el('img','ava');av.src=ph.img;av.alt='Снимка на '+nameOf(uid);
+        li.classList.add('has-ava');li.appendChild(av);
+      }
+      if(uid===st.uid){who.appendChild(document.createTextNode(' '));who.appendChild(el('em',null,'(ти)'))}
+      var sub=el('span','sub');
+      if(mood&&MOODS[mood.level]){
+        li.style.setProperty('--pc','var(--m'+mood.level+')');
+        sub.appendChild(el('b',null,MOODS[mood.level].name));
+        sub.appendChild(document.createTextNode(' от '+hm(mood.t)+(mood.note?' · „'+mood.note+'“':'')));
+      }else sub.appendChild(document.createTextNode('Още не е казал как е'));
+      sub.appendChild(document.createTextNode(' · '+tt.ml+' мл'+(ld?' · последна '+ago(ld.t):'')));
+      li.appendChild(who);li.appendChild(el('span','n num',String(tt.n)));li.appendChild(sub);
+      people.appendChild(li);
+    });
+    var all=totals(st.entries);
+    $('tableSum').textContent='Общо на масата: '+glasses(all.n)+' · '+all.ml+' мл · '+uids.length+(uids.length===1?' човек':' души');
+    $('invite').hidden=st.mode!=='firebase';
+
+    var log=$('log');log.textContent='';
+    if(!st.entries.length)log.appendChild(el('li','empty','Празно е. Първата чаша ще се появи тук с час.'));
+    var counter={};
+    var rows=st.entries.map(function(e){
+      var k=null;
+      if(e.type==='drink'){counter[e.uid]=(counter[e.uid]||0)+1;k=counter[e.uid]}
+      return {e:e,k:k};
+    });
+    for(var x=rows.length-1;x>=0;x--){
+      (function(e,k){
+        var li=el('li'),time=el('time','num',hm(e.t)),what=el('span','what'),dot=el('span','dot');
+        what.appendChild(dot);
+        var who=nameOf(e.uid);
+        if(e.type==='drink'){
+          dot.style.setProperty('--d','var(--accent)');
+          what.appendChild(document.createTextNode(who+': чаша №'+k+' '));
+          what.appendChild(el('em',null,e.ml+' мл'));
+        }else if(e.type==='water'){
+          dot.style.setProperty('--d','var(--water)');
+          what.appendChild(document.createTextNode(who+': чаша вода'));
+        }else if(e.type==='photo'){
+          what.appendChild(document.createTextNode(who+': снимка'));
+          if(okImg(e.img)){var im=el('img','shot');im.src=e.img;im.alt='Снимка на '+who+' от '+hm(e.t);im.loading='lazy';what.appendChild(im)}
+        }else if(e.type==='mood'&&MOODS[e.level]){
+          dot.style.setProperty('--d','var(--m'+e.level+')');
+          what.appendChild(document.createTextNode(who+' е '+MOODS[e.level].name.toLowerCase()+' '));
+          if(e.note)what.appendChild(el('em',null,'„'+e.note+'“'));
+        }
+        li.appendChild(time);li.appendChild(what);
+        if(e.uid===st.uid){
+          var del=el('button','del','×');del.type='button';
+          del.setAttribute('aria-label','Изтрий моя запис от '+hm(e.t));
+          del.addEventListener('click',function(){api.remove(e.id)});
+          li.appendChild(del);
+        }else li.appendChild(el('span'));
+        log.appendChild(li);
+      })(rows[x].e,rows[x].k);
+    }
+  }
+
+  /* ---------- Хранилища ---------- */
+  var LKEY='vodka-masa-local';
+  var localApi={
+    load:function(){try{var d=JSON.parse(lsGet(LKEY)||'[]');if(Array.isArray(d))st.entries=d}catch(e){}},
+    save:function(){lsSet(LKEY,JSON.stringify(st.entries))},
+    add:function(e){e.id='l'+Date.now()+Math.random().toString(36).slice(2,6);e.uid='local';e.t=Date.now();st.entries.push(e);this.save();render()},
+    remove:function(id){st.entries=st.entries.filter(function(e){return e.id!==id});this.save();render()},
+    setName:function(n){st.members={local:{name:n,joined:0}};return Promise.resolve()},
+    clear:function(){st.entries=[];this.save();render()}
+  };
+  var fireApi={
+    path:function(p){return fb.ref(db,'rooms/'+st.room+'/'+p)},
+    add:function(e){e.uid=st.uid;e.t=fb.serverTimestamp();return fb.push(this.path('entries'),e).catch(fail)},
+    remove:function(id){return fb.remove(this.path('entries/'+id)).catch(fail)},
+    setName:function(n){
+      var ref=this.path('members/'+st.uid),known=st.members[st.uid];
+      return known?fb.update(ref,{name:n}):fb.set(ref,{name:n,joined:fb.serverTimestamp()});
+    },
+    subscribe:function(){
+      fb.onValue(fb.ref(db,'rooms/'+st.room),function(snap){
+        var v=snap.val()||{},es=v.entries||{};
+        st.members=v.members||{};
+        st.entries=Object.keys(es).map(function(k){var e=es[k];e.id=k;return e})
+          .filter(function(e){return e&&e.uid&&e.type}).sort(function(a,b){return (a.t||0)-(b.t||0)});
+        banner('');render();
+      },fail);
+    }
+  };
+
+  function newCode(){
+    var abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(8),s='';
+    crypto.getRandomValues(a);
+    for(var i=0;i<a.length;i++)s+=abc[a[i]%abc.length];
+    return s;
+  }
+  function setRoom(code){
+    st.room=code;
+    try{history.replaceState(null,'',location.pathname+'?r='+code)}catch(e){}
+  }
+  function inviteUrl(){return location.origin+location.pathname+'?r='+st.room}
+
+  function enter(){
+    /* Имаме име (и маса, ако сме онлайн): сядаме. */
+    show('app');
+    if(st.mode==='local'){api.setName(st.name);api.load();render();return}
+    if(joined){api.setName(st.name).catch(fail);return}
+    joined=true;
+    api.setName(st.name).then(function(){api.subscribe()}).catch(fail);
+    render();
+  }
+  function next(){
+    if(st.mode==='firebase'&&!st.room){show('lobby');return}
+    if(!st.name){show('nameGate');$('nameInput').focus();return}
+    enter();
+  }
+
+  function wire(){
+    $('newRoom').addEventListener('click',function(){setRoom(newCode());next()});
+    $('nameGate').addEventListener('submit',function(ev){
+      ev.preventDefault();
+      var n=$('nameInput').value.trim().slice(0,24);
+      if(!n)return;
+      st.name=n;lsSet('vodka-name',n);enter();
+    });
+    $('rename').addEventListener('click',function(){$('nameInput').value=st.name;show('nameGate');$('nameInput').focus()});
+    $('addDrink').addEventListener('click',function(){api.add({type:'drink',ml:st.size})});
+    $('addWater').addEventListener('click',function(){api.add({type:'water'})});
+    $('snap').addEventListener('click',function(){$('cam').click()});
+    $('cam').addEventListener('change',function(){
+      var f=this.files&&this.files[0];this.value='';
+      if(!f)return;
+      shrink(f).then(function(img){api.add({type:'photo',img:img})}).catch(function(err){banner(err.message,true)});
+    });
+    $('undo').addEventListener('click',function(){
+      var mine=st.entries.filter(function(e){return e.uid===st.uid});
+      if(mine.length)api.remove(mine[mine.length-1].id);
+    });
+    [25,50,100].forEach(function(s){$('size'+s).addEventListener('click',function(){st.size=s;lsSet('vodka-size',String(s));render()})});
+    for(var m=0;m<5;m++)(function(level){
+      $('mood'+level).addEventListener('click',function(){
+        var note=$('note').value.trim().slice(0,120),e={type:'mood',level:level};
+        if(note)e.note=note;
+        $('note').value='';api.add(e);
+      });
+    })(m);
+    $('invite').addEventListener('click',function(){
+      var url=inviteUrl(),btn=$('invite');
+      function fallback(){var i=$('inviteUrl');i.value=url;i.hidden=false;i.focus();i.select()}
+      if(navigator.share){navigator.share({title:'Маса за водка',text:'Сядай на масата и брой чашите си:',url:url}).catch(function(){});return}
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(url).then(function(){
+          btn.textContent='Линкът е копиран';setTimeout(function(){btn.textContent='Покани приятели с линк'},2000);
+        },fallback);
+      }else fallback();
+    });
+    $('reset').addEventListener('click',function(){
+      $('confirmText').textContent=st.mode==='firebase'
+        ?'Ще се отвори празна маса с нов линк. Тази остава на стария си линк.'
+        :'Дневникът ще се изчисти и броячът ще тръгне от нула.';
+      $('confirm').hidden=false;
+    });
+    $('resetNo').addEventListener('click',function(){$('confirm').hidden=true});
+    $('resetYes').addEventListener('click',function(){
+      if(st.mode==='firebase'){location.href=location.pathname+'?r='+newCode();return}
+      api.clear();$('confirm').hidden=true;
+    });
+    setInterval(render,30000);
+  }
+
+  function boot(){
+    var s=Number(lsGet('vodka-size'));if([25,50,100].indexOf(s)>-1)st.size=s;
+    st.name=(lsGet('vodka-name')||'').slice(0,24);
+    var r=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
+    if(/^[A-Z0-9]{4,12}$/.test(r))st.room=r;
+    wire();
+
+    var cfg=window.FIREBASE_CONFIG;
+    if(!cfg||!cfg.apiKey||!cfg.databaseURL){
+      st.mode='local';api=localApi;
+      banner('Работи само на това устройство: още няма Firebase настройки във firebase-config.js, затова приятелите не виждат масата.');
+      $('snapInfo').textContent='Снимката остава само на това устройство. Можеш да я изтриеш от дневника.';
+      next();return;
+    }
+    st.mode='firebase';api=fireApi;
+    banner('Свързване с масата…');
+    Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-database.js')])
+      .then(function(mods){
+        var app=mods[0].initializeApp(cfg);
+        fb=mods[2];db=fb.getDatabase(app);
+        return mods[1].signInAnonymously(mods[1].getAuth(app));
+      })
+      .then(function(cred){st.uid=cred.user.uid;banner('');next()})
+      .catch(fail);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
