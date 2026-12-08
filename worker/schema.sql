@@ -8,3 +8,6 @@ CREATE TABLE IF NOT EXISTS photos (entry_id INTEGER PRIMARY KEY, room TEXT NOT N
 -- Vodka logged per table and clock hour (hour = unix ms / 3600000), kept up to date by the Worker for the tournament.
 CREATE TABLE IF NOT EXISTS hourly (room TEXT NOT NULL, hour INTEGER NOT NULL, ml INTEGER NOT NULL DEFAULT 0, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (room, hour));
 CREATE INDEX IF NOT EXISTS hourly_hour ON hourly (hour, ml);
+-- "Наздраве" on an entry: one per person and entry.
+CREATE TABLE IF NOT EXISTS cheers (entry_id INTEGER NOT NULL, room TEXT NOT NULL, uid TEXT NOT NULL, PRIMARY KEY (entry_id, uid));
+CREATE INDEX IF NOT EXISTS cheers_room ON cheers (room);

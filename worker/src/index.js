@@ -7,6 +7,8 @@
 //   PUT    /rooms/{code}/me           {name}                      sit down / rename      (needs key)
 //   POST   /rooms/{code}/entries      {type, ml?, level?, note?, img?}                   (needs key)
 //   DELETE /rooms/{code}/entries/{id} only the author's own entry                        (needs key)
+//   PUT    /rooms/{code}/entries/{id}/cheer   say "cheers" to an entry                 (needs key)
+//   DELETE /rooms/{code}/entries/{id}/cheer   take it back                             (needs key)
 //   GET    /rooms/{code}/photos/{id}  the JPEG of a photo entry
 //
 // The key is a random string each device makes once and sends as "Authorization: Bearer <key>".
@@ -118,10 +120,14 @@ async function getRoom(db, room, url) {
   if (!row) throw new HttpError(404, 'no such table');
   const lb = board(now, room, current, previous);
   if (url.searchParams.get('rev') === String(row.rev)) return json({ rev: row.rev, same: true, lb });
-  const [members, entries] = await db.batch([
+  const [members, entries, cheers] = await db.batch([
     db.prepare('SELECT uid, name, joined FROM members WHERE room = ?1 ORDER BY joined, uid').bind(room),
     db.prepare('SELECT id, uid, type, t, ml, level, note FROM entries WHERE room = ?1 ORDER BY id').bind(room),
+    db.prepare('SELECT entry_id, uid FROM cheers WHERE room = ?1').bind(room),
   ]);
+  const by = {};
+  for (const c of cheers.results) (by[c.entry_id] = by[c.entry_id] || []).push(c.uid);
+  for (const e of entries.results) if (by[e.id]) e.c = by[e.id];
   return json({ rev: row.rev, name: row.name || 'Маса', members: members.results, entries: entries.results, lb });
 }
 
@@ -215,13 +221,32 @@ async function deleteEntry(db, room, id, request) {
     .bind(id, room, uid)
     .first();
   if (!gone) throw new HttpError(404, 'no such entry of yours');
-  const after = [db.prepare('DELETE FROM photos WHERE entry_id = ?1').bind(id), bump(db, room)];
+  const after = [
+    db.prepare('DELETE FROM photos WHERE entry_id = ?1').bind(id),
+    db.prepare('DELETE FROM cheers WHERE entry_id = ?1').bind(id),
+    bump(db, room),
+  ];
   if (gone.type === 'drink') {
     after.unshift(
       db.prepare('UPDATE hourly SET ml = ml - ?3, n = n - 1 WHERE room = ?1 AND hour = ?2').bind(room, Math.floor(gone.t / HOUR), gone.ml || 0)
     );
   }
   await db.batch(after);
+  return json({ ok: true });
+}
+
+async function setCheer(db, room, id, request, on) {
+  const uid = await uidOf(request);
+  const [member, entry] = await db.batch([
+    db.prepare('SELECT 1 AS ok FROM members WHERE room = ?1 AND uid = ?2').bind(room, uid),
+    db.prepare('SELECT 1 AS ok FROM entries WHERE id = ?1 AND room = ?2').bind(id, room),
+  ]);
+  if (!member.results.length) throw new HttpError(403, 'sit down at the table first');
+  if (!entry.results.length) throw new HttpError(404, 'no such entry');
+  const res = on
+    ? await db.prepare('INSERT OR IGNORE INTO cheers (entry_id, room, uid) VALUES (?1, ?2, ?3)').bind(id, room, uid).run()
+    : await db.prepare('DELETE FROM cheers WHERE entry_id = ?1 AND uid = ?2').bind(id, uid).run();
+  if (res.meta.changes) await bump(db, room).run();
   return json({ ok: true });
 }
 
@@ -255,6 +280,9 @@ async function route(request, env) {
   if (parts.length === 3 && parts[2] === 'me' && method === 'PUT') return putMe(db, room, request);
   if (parts.length === 3 && parts[2] === 'entries' && method === 'POST') return postEntry(db, room, request);
   if (parts.length === 4 && parts[2] === 'entries' && id !== null && method === 'DELETE') return deleteEntry(db, room, id, request);
+  if (parts.length === 5 && parts[2] === 'entries' && id !== null && parts[4] === 'cheer' && (method === 'PUT' || method === 'DELETE')) {
+    return setCheer(db, room, id, request, method === 'PUT');
+  }
   if (parts.length === 4 && parts[2] === 'photos' && id !== null && method === 'GET') return getPhoto(db, room, id);
   throw new HttpError(404, 'not found');
 }

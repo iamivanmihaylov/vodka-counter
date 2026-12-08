@@ -6,6 +6,8 @@ Updated 2026-12-08 for the next Claude session. The app UI is in Bulgarian. Ivan
 
 A web app where Ivan and his friends each count the glasses of vodka they drink and record how they feel right now. Friends sit at named tables and see each other's status, tables compete in an hourly tournament, and each drink can be posted as a story: a photo with a glass in the bottom-right corner showing the person's totals.
 
+On 2026-12-08 Ivan asked for the interface to look like an Apple app and work like a social network ("no AI-looking slop"), with a first screen that offers exactly two choices: join a table with a code, or open your own.
+
 Hosting is GitHub Pages. Persistence is SQLite: a Cloudflare D1 database behind a small Cloudflare Worker API. Ivan chose both on 2026-12-08 (first "GitHub Pages instead of Cloudflare Pages", then "use SQLite" instead of Firebase). Firebase has been removed from the code.
 
 ## State
@@ -18,18 +20,21 @@ Hosting is GitHub Pages. Persistence is SQLite: a Cloudflare D1 database behind 
 
 Site: https://iamivanmihaylov.github.io/vodka-counter/
 
-Verified locally (wrangler dev with a local SQLite file, two headless Chromium phones in one table): join, drinks, water, mood with note, photo, undo, live refresh on the other phone, reload, and that a person gets delete buttons only on their own entries. The API was also checked with curl for bad input, missing key, deleting someone else's entry, and CORS preflight.
+Verified locally (wrangler dev with a local SQLite file, headless Chromium phones): opening and joining tables from the two-choice start screen, wrong code, drinks with and without a story, water, mood with note, cheers from the feed and from the story viewer, the tournament across two tables, deleting a post, rename, leaving a table, invite and bad links, dragging sheets and the viewer, dark mode, reduced motion, and single-device mode. The API was also checked with curl for bad input, missing key, deleting someone else's entry, and CORS preflight.
 
 The live API and site were tested the same day, see "Live" below.
 
 ## How it works
 
-- Tables: the start screen has "Отвори нова маса" (asks for a table name; the server makes the 8-character code) and "Седни на масата" (type a friend's code). Invite links `?r=CODE` still work. A code that does not exist sends the person back to the start screen. The code is shown under "Масата".
+- Start screen: two rows, "Седни на маса с код" and "Отвори своя маса". Each opens a bottom sheet that asks for the code or the table name plus the person's name (the server makes the 8-character code). An invite link `?r=CODE` opens the join sheet with the code filled in, or goes straight in if the device already has a name. A code that does not exist sends the person back to the start screen.
+- Main app: a tab bar with Маса (stories row and the feed), Хора (people, table code, invite), a round plus button (compose sheet: drink, water, story, mood with note), Турнир and Аз (own stats and settings).
+- Feed: `posts()` turns entries into posts, newest first. A photo taken within 3 minutes of the same person's drink is shown as one post with it. Each post has a "Наздраве" button (stored in `cheers`, shown at once and confirmed by the next sync). Authors delete their own posts from the three-dot button, after a confirmation sheet.
+- Look and motion: system font, iOS-style grouped lists, one red tint, light and dark, translucent bars. Sheets and the story viewer are driven by a small spring in `index.html` (`spring`, `project`, `rubber`, `tracker`): they follow the finger, keep its velocity on release, and can be grabbed mid-animation. `prefers-reduced-motion` turns the springs and the story auto-advance off.
 - Each device makes a random key once (localStorage `vodka-key`) and sends it as `Authorization: Bearer <key>` on writes. The server derives the public `uid` from a SHA-256 of the key, so people can add and delete only their own entries. Reads need only the room code.
-- API: `POST /rooms`, `GET /leaderboard?room=CODE`, `GET /rooms/{code}?rev=N`, `PUT /rooms/{code}/me`, `POST /rooms/{code}/entries`, `DELETE /rooms/{code}/entries/{id}`, `GET /rooms/{code}/photos/{id}`.
+- API: `POST /rooms`, `GET /leaderboard?room=CODE`, `GET /rooms/{code}?rev=N`, `PUT /rooms/{code}/me`, `POST /rooms/{code}/entries`, `DELETE /rooms/{code}/entries/{id}`, `PUT|DELETE /rooms/{code}/entries/{id}/cheer`, `GET /rooms/{code}/photos/{id}`.
 - The app polls `GET /rooms/{code}?rev=N` every 5 seconds while the tab is visible. Each write bumps `rooms.rev`; an unchanged room answers `{rev, same:true, lb}`. Every answer carries the leaderboard as `lb`. The start screen polls `/leaderboard` every 20 seconds.
 - Tournament: every clock hour is a round. Tables are ranked by the ml of vodka logged in that hour by everyone at the table. The Worker keeps per-table, per-hour totals in `hourly` (updated when a drink is added or deleted), so the board is a cheap read. The board shows table names and totals only, never room codes. It also names last hour's first table.
-- Stories: "+ 1 чаша" records the drink and, if "Снимай история при всяка чаша" is ticked (default, stored in localStorage `vodka-story`), opens the camera. `compose()` shrinks the photo to at most 720 px and `drawBadge()` draws the glass badge (name, glass count inside a glass whose fill rises to full at 500 ml, ml, grams of alcohol, time) in the bottom-right corner. The result is a normal `photo` entry (JPEG, at most about 180 KB as a data URL, stored as a BLOB). "Пусни история без чаша" posts a story without a drink. The strip "Истории" shows each person's latest story; tapping opens a full-screen viewer that steps through the table's stories.
+- Stories: recording a drink from the plus sheet also opens the camera if "История при всяка чаша" is on (default, stored in localStorage `vodka-story`). `compose()` shrinks the photo to at most 720 px and `drawBadge()` draws the glass badge (name, glass count inside a glass whose fill rises to full at 500 ml, ml, grams of alcohol, time) in the bottom-right corner. The result is a normal `photo` entry (JPEG, at most about 180 KB as a data URL, stored as a BLOB). "История" in the plus sheet (or the "Твоята" circle) posts a story without a drink. The stories row has one circle per person, with a red ring until this device has seen their latest story (localStorage `vodka-seen`). Tapping opens a full-screen viewer: 5 seconds per story, tap right or left to step, hold to pause, drag down to close. A person's latest story is also their avatar.
 - Mood `level` is 0..4: Трезвен, Загрявам, Весел, Пиян, Зле.
 - Limits in the Worker: 60 people and 3000 entries per room, 300 KB per request.
 
