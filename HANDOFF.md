@@ -57,6 +57,9 @@ The live API and site were tested the same day, see "Live" below.
 
 - API: https://vodka-masa.iamivanmihaylov.workers.dev (Worker `vodka-masa`, deployed 2026-12-08 with `wrangler deploy` after Ivan approved a `wrangler login --device` code on his phone; the session logged out afterwards).
 - `public/config.js` points the site at that address.
+- The redesign (feed, stories viewer, cheers) went live the same evening: `cheers` table created through the connector, Worker redeployed, site pushed to `master`, then a three-phone run against the live site passed and the test tables were deleted.
+- The approval page on Ivan's phone stayed blank in Chrome several times. What worked was sending the direct link `https://dash.cloudflare.com/oauth2/device/verify?user_code=CODE` (wrangler does not print it with `--browser=false`) and suggesting Safari.
+- `deploy-pages` sometimes fails right after the upload with "No artifacts named github-pages were found". It is a flake: `gh api -X POST repos/iamivanmihaylov/vodka-counter/actions/runs/RUN_ID/rerun-failed-jobs` fixes it.
 - To redeploy the Worker from a cloud session without an API key: allow `dash.cloudflare.com` and `api.cloudflare.com`, run `npx wrangler login --device --browser=false --scopes account:read user:read workers:write workers_scripts:write d1:write`, give Ivan the link and code (5 minute limit), then `npx wrangler deploy` in `worker/` and `npx wrangler logout`.
 
 ## Known gaps
