@@ -453,7 +453,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   };
   /* Онлайн: малък API пред SQLite база (Cloudflare D1). Масата се опреснява на всеки няколко секунди. */
   var remoteApi={
-    busy:false,again:false,down:false,timer:null,
+    busy:false,again:false,down:false,timer:null,me:null,
     req:function(method,path,body){
       var opt={method:method,cache:'no-store'};
       if(method!=='GET'){opt.headers={'Authorization':'Bearer '+st.key,'Content-Type':'application/json'};if(body)opt.body=JSON.stringify(body)}
@@ -482,11 +482,20 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
         if(self.again){self.again=false;return self.sync()}
       });
     },
-    add:function(e){var self=this;return self.req('POST','/entries',e).then(function(){return self.sync()},fail)},
-    remove:function(id){var self=this;return self.req('DELETE','/entries/'+id).then(function(){return self.sync()},fail)},
+    /* Запис: чака първо да съм седнал на масата; ако сървърът още не ме познава, сяда и опитва пак. */
+    write:function(method,path,body){
+      var self=this;
+      return (self.me||Promise.resolve()).catch(function(){}).then(function(){return self.req(method,path,body)}).catch(function(err){
+        if(!err||err.status!==403)throw err;
+        return self.setName(st.name).then(function(){return self.req(method,path,body)});
+      });
+    },
+    add:function(e){var self=this;return self.write('POST','/entries',e).then(function(){return self.sync()},fail)},
+    remove:function(id){var self=this;return self.write('DELETE','/entries/'+id).then(function(){return self.sync()},fail)},
     setName:function(n){
       var self=this;
-      return self.req('PUT','/me',{name:n}).then(function(d){st.uid=d.uid;lsSet('vodka-uid',d.uid)});
+      self.me=self.req('PUT','/me',{name:n}).then(function(d){st.uid=d.uid;lsSet('vodka-uid',d.uid)});
+      return self.me;
     },
     subscribe:function(){
       var self=this;
