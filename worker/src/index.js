@@ -1,6 +1,9 @@
 // Tables API for "Маса за водка": a Cloudflare Worker in front of a D1 (SQLite) database.
 //
-//   GET    /rooms/{code}?rev=N        room state, or {rev, same:true} when nothing changed since rev N
+//   POST   /rooms                     {name}                      open a new table       (needs key)
+//   GET    /leaderboard?room=CODE     this hour's tournament: tables ranked by vodka drunk
+//   GET    /rooms/{code}?rev=N        room state, or {rev, same:true} when nothing changed since rev N;
+//                                     always carries the leaderboard as "lb"
 //   PUT    /rooms/{code}/me           {name}                      sit down / rename      (needs key)
 //   POST   /rooms/{code}/entries      {type, ml?, level?, note?, img?}                   (needs key)
 //   DELETE /rooms/{code}/entries/{id} only the author's own entry                        (needs key)
@@ -16,6 +19,8 @@ const MAX_BODY = 300000;
 const MAX_IMG = 200000;
 const MAX_ENTRIES = 3000;
 const MAX_MEMBERS = 60;
+const HOUR = 3600000;
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -58,39 +63,84 @@ async function body(request) {
   return data;
 }
 
-function bump(db, room, now) {
-  return db
-    .prepare('INSERT INTO rooms (code, rev, created) VALUES (?1, 1, ?2) ON CONFLICT(code) DO UPDATE SET rev = rev + 1')
-    .bind(room, now);
+function cleanName(value, what) {
+  const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (!name || name.length > 24) throw new HttpError(400, what + ' must be 1 to 24 characters');
+  return name;
+}
+
+function bump(db, room) {
+  return db.prepare('UPDATE rooms SET rev = rev + 1 WHERE code = ?1').bind(room);
+}
+
+// The tournament: every clock hour is a round, tables are ranked by the vodka logged in that hour.
+// Totals per table and hour are kept in "hourly" as drinks come and go, so reading the board is cheap.
+// Room codes never leave through the board: a table can only be joined by someone who has its code.
+function boardQueries(db, now) {
+  const hour = Math.floor(now / HOUR);
+  const sql =
+    'SELECT h.room AS code, r.name, h.ml, h.n FROM hourly h JOIN rooms r ON r.code = h.room ' +
+    'WHERE h.hour = ?1 AND h.n > 0 ORDER BY h.ml DESC, h.n, h.room LIMIT ?2';
+  return [db.prepare(sql).bind(hour, 20), db.prepare(sql).bind(hour - 1, 3)];
+}
+
+function board(now, room, current, previous) {
+  const hour = Math.floor(now / HOUR);
+  const shape = (res) => res.results.map((x) => ({ name: x.name || 'Маса', ml: x.ml, n: x.n, mine: x.code === room }));
+  return { now, start: hour * HOUR, end: (hour + 1) * HOUR, tables: shape(current), last: shape(previous) };
+}
+
+async function getBoard(db, url) {
+  const now = Date.now();
+  const [current, previous] = await db.batch(boardQueries(db, now));
+  return json(board(now, url.searchParams.get('room') || '', current, previous));
+}
+
+async function createRoom(db, request) {
+  await uidOf(request);
+  const data = await body(request);
+  const name = cleanName(data.name, 'table name');
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => CODE_ABC[b % CODE_ABC.length]).join('');
+    const res = await db.prepare('INSERT OR IGNORE INTO rooms (code, rev, created, name) VALUES (?1, 0, ?2, ?3)').bind(code, Date.now(), name).run();
+    if (res.meta.changes) return json({ code, name }, 201);
+  }
+  throw new HttpError(500, 'could not make a table code');
 }
 
 async function getRoom(db, room, url) {
-  const row = await db.prepare('SELECT rev FROM rooms WHERE code = ?1').bind(room).first();
-  const rev = row ? row.rev : 0;
-  if (url.searchParams.get('rev') === String(rev)) return json({ rev, same: true });
+  const now = Date.now();
+  const [meta, current, previous] = await db.batch([
+    db.prepare('SELECT rev, name FROM rooms WHERE code = ?1').bind(room),
+    ...boardQueries(db, now),
+  ]);
+  const row = meta.results[0];
+  if (!row) throw new HttpError(404, 'no such table');
+  const lb = board(now, room, current, previous);
+  if (url.searchParams.get('rev') === String(row.rev)) return json({ rev: row.rev, same: true, lb });
   const [members, entries] = await db.batch([
     db.prepare('SELECT uid, name, joined FROM members WHERE room = ?1 ORDER BY joined, uid').bind(room),
     db.prepare('SELECT id, uid, type, t, ml, level, note FROM entries WHERE room = ?1 ORDER BY id').bind(room),
   ]);
-  return json({ rev, members: members.results, entries: entries.results });
+  return json({ rev: row.rev, name: row.name || 'Маса', members: members.results, entries: entries.results, lb });
 }
 
 async function putMe(db, room, request) {
   const uid = await uidOf(request);
   const data = await body(request);
-  const name = typeof data.name === 'string' ? data.name.trim() : '';
-  if (!name || name.length > 24) throw new HttpError(400, 'name must be 1 to 24 characters');
-  const known = await db.prepare('SELECT 1 FROM members WHERE room = ?1 AND uid = ?2').bind(room, uid).first();
-  if (!known) {
-    const n = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE room = ?1').bind(room).first();
-    if (n.n >= MAX_MEMBERS) throw new HttpError(409, 'the table is full');
-  }
-  const now = Date.now();
+  const name = cleanName(data.name, 'name');
+  const [exists, known, count] = await db.batch([
+    db.prepare('SELECT 1 AS ok FROM rooms WHERE code = ?1').bind(room),
+    db.prepare('SELECT 1 AS ok FROM members WHERE room = ?1 AND uid = ?2').bind(room, uid),
+    db.prepare('SELECT COUNT(*) AS n FROM members WHERE room = ?1').bind(room),
+  ]);
+  if (!exists.results.length) throw new HttpError(404, 'no such table');
+  if (!known.results.length && count.results[0].n >= MAX_MEMBERS) throw new HttpError(409, 'the table is full');
   await db.batch([
     db
       .prepare('INSERT INTO members (room, uid, name, joined) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(room, uid) DO UPDATE SET name = excluded.name')
-      .bind(room, uid, name, now),
-    bump(db, room, now),
+      .bind(room, uid, name, Date.now()),
+    bump(db, room),
   ]);
   return json({ uid });
 }
@@ -145,17 +195,33 @@ async function postEntry(db, room, request) {
     .prepare('INSERT INTO entries (room, uid, type, t, ml, level, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id')
     .bind(room, uid, type, now, ml, level, note)
     .first();
-  const after = [bump(db, room, now)];
+  const after = [bump(db, room)];
   if (jpeg) after.unshift(db.prepare('INSERT INTO photos (entry_id, room, jpeg) VALUES (?1, ?2, ?3)').bind(ins.id, room, jpeg));
+  if (type === 'drink') {
+    after.unshift(
+      db
+        .prepare('INSERT INTO hourly (room, hour, ml, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT(room, hour) DO UPDATE SET ml = ml + excluded.ml, n = n + 1')
+        .bind(room, Math.floor(now / HOUR), ml)
+    );
+  }
   await db.batch(after);
   return json({ id: ins.id }, 201);
 }
 
 async function deleteEntry(db, room, id, request) {
   const uid = await uidOf(request);
-  const gone = await db.prepare('DELETE FROM entries WHERE id = ?1 AND room = ?2 AND uid = ?3 RETURNING id').bind(id, room, uid).first();
+  const gone = await db
+    .prepare('DELETE FROM entries WHERE id = ?1 AND room = ?2 AND uid = ?3 RETURNING type, t, ml')
+    .bind(id, room, uid)
+    .first();
   if (!gone) throw new HttpError(404, 'no such entry of yours');
-  await db.batch([db.prepare('DELETE FROM photos WHERE entry_id = ?1').bind(id), bump(db, room, Date.now())]);
+  const after = [db.prepare('DELETE FROM photos WHERE entry_id = ?1').bind(id), bump(db, room)];
+  if (gone.type === 'drink') {
+    after.unshift(
+      db.prepare('UPDATE hourly SET ml = ml - ?3, n = n - 1 WHERE room = ?1 AND hour = ?2').bind(room, Math.floor(gone.t / HOUR), gone.ml || 0)
+    );
+  }
+  await db.batch(after);
   return json({ ok: true });
 }
 
@@ -178,8 +244,10 @@ async function route(request, env) {
   const method = request.method;
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (!parts.length && method === 'GET') return json({ ok: true, service: 'vodka-masa' });
-  if (parts[0] !== 'rooms' || !ROOM.test(parts[1] || '')) throw new HttpError(404, 'not found');
   const db = env.DB;
+  if (parts.length === 1 && parts[0] === 'leaderboard' && method === 'GET') return getBoard(db, url);
+  if (parts.length === 1 && parts[0] === 'rooms' && method === 'POST') return createRoom(db, request);
+  if (parts[0] !== 'rooms' || !ROOM.test(parts[1] || '')) throw new HttpError(404, 'not found');
   const room = parts[1];
   const id = /^[0-9]{1,15}$/.test(parts[3] || '') ? Number(parts[3]) : null;
 

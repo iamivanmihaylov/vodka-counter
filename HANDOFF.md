@@ -4,7 +4,7 @@ Updated 2026-12-08 for the next Claude session. The app UI is in Bulgarian. Ivan
 
 ## Goal
 
-A web app where Ivan and his friends each count the glasses of vodka they drink and record how they feel right now, plus a selfie. Friends at the same table see each other's status.
+A web app where Ivan and his friends each count the glasses of vodka they drink and record how they feel right now. Friends sit at named tables and see each other's status, tables compete in an hourly tournament, and each drink can be posted as a story: a photo with a glass in the bottom-right corner showing the person's totals.
 
 Hosting is GitHub Pages. Persistence is SQLite: a Cloudflare D1 database behind a small Cloudflare Worker API. Ivan chose both on 2026-12-08 (first "GitHub Pages instead of Cloudflare Pages", then "use SQLite" instead of Firebase). Firebase has been removed from the code.
 
@@ -24,20 +24,22 @@ The live API and site were tested the same day, see "Live" below.
 
 ## How it works
 
-- Bare URL shows "Отвори нова маса", which makes an 8-character room code and puts it in the URL as `?r=CODE`. Friends join through that link.
+- Tables: the start screen has "Отвори нова маса" (asks for a table name; the server makes the 8-character code) and "Седни на масата" (type a friend's code). Invite links `?r=CODE` still work. A code that does not exist sends the person back to the start screen. The code is shown under "Масата".
 - Each device makes a random key once (localStorage `vodka-key`) and sends it as `Authorization: Bearer <key>` on writes. The server derives the public `uid` from a SHA-256 of the key, so people can add and delete only their own entries. Reads need only the room code.
-- API: `GET /rooms/{code}?rev=N`, `PUT /rooms/{code}/me`, `POST /rooms/{code}/entries`, `DELETE /rooms/{code}/entries/{id}`, `GET /rooms/{code}/photos/{id}`.
-- The app polls `GET /rooms/{code}?rev=N` every 4 seconds while the tab is visible. Each write bumps `rooms.rev`; an unchanged room answers `{rev, same:true}` after reading one row, which keeps D1 row reads low.
+- API: `POST /rooms`, `GET /leaderboard?room=CODE`, `GET /rooms/{code}?rev=N`, `PUT /rooms/{code}/me`, `POST /rooms/{code}/entries`, `DELETE /rooms/{code}/entries/{id}`, `GET /rooms/{code}/photos/{id}`.
+- The app polls `GET /rooms/{code}?rev=N` every 5 seconds while the tab is visible. Each write bumps `rooms.rev`; an unchanged room answers `{rev, same:true, lb}`. Every answer carries the leaderboard as `lb`. The start screen polls `/leaderboard` every 20 seconds.
+- Tournament: every clock hour is a round. Tables are ranked by the ml of vodka logged in that hour by everyone at the table. The Worker keeps per-table, per-hour totals in `hourly` (updated when a drink is added or deleted), so the board is a cheap read. The board shows table names and totals only, never room codes. It also names last hour's first table.
+- Stories: "+ 1 чаша" records the drink and, if "Снимай история при всяка чаша" is ticked (default, stored in localStorage `vodka-story`), opens the camera. `compose()` shrinks the photo to at most 720 px and `drawBadge()` draws the glass badge (name, glass count inside a glass whose fill rises to full at 500 ml, ml, grams of alcohol, time) in the bottom-right corner. The result is a normal `photo` entry (JPEG, at most about 180 KB as a data URL, stored as a BLOB). "Пусни история без чаша" posts a story without a drink. The strip "Истории" shows each person's latest story; tapping opens a full-screen viewer that steps through the table's stories.
 - Mood `level` is 0..4: Трезвен, Загрявам, Весел, Пиян, Зле.
-- Photos: `<input type="file" capture="user">`, shrunk on a canvas to a JPEG of at most about 150 KB, sent as a data URL, stored as a BLOB in `photos`, and shown through the photo URL.
 - Limits in the Worker: 60 people and 3000 entries per room, 300 KB per request.
 
 ## Decisions to keep unless Ivan says otherwise
 
-- The table list is ordered by join time, not by amount drunk, so it does not turn into a drinking leaderboard.
+- The hourly leaderboard between tables was asked for by Ivan on 2026-12-08. Inside a table, the people list is still ordered by join time, not by amount drunk.
 - No blood-alcohol estimate. The app shows ml, grams of pure alcohol (40% ABV, 0.789 g/ml) and standard drinks (10 g).
 - A water button, a nudge after two drinks without water, and a short note with the 112 emergency number when someone marks "Зле".
 - All user text and names are written with `textContent`.
+- The leaderboard never exposes room codes, because anyone with a code can read that table and its stories.
 
 ## Deploying
 

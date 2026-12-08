@@ -95,7 +95,44 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .person.has-ava .sub{grid-column:2/-1}
 .ava{grid-row:1/3;width:44px;height:44px;border-radius:50%;object-fit:cover;align-self:center;background:var(--line)}
 .sum{font-size:14px;color:var(--mute)}
-.shot{display:block;width:100%;max-width:240px;height:auto;border-radius:8px;margin-top:8px;border:1px solid var(--line)}
+.shot{display:block;width:100%;max-width:240px;height:auto;border-radius:8px;border:1px solid var(--line)}
+.shot-btn{display:block;border:0;background:transparent;padding:0;margin-top:8px;border-radius:8px}
+
+.lobby-form{display:flex;flex-direction:column;gap:8px}
+.lobby-form+.lobby-form{border-top:1px dashed var(--line);padding-top:14px;margin-top:4px}
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em}
+input.code{text-transform:uppercase}
+.check{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);min-height:32px}
+.check input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+
+.board{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.board-head{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.board-head b{font-family:var(--f-display);font-weight:400;font-size:20px}
+.board ol{list-style:none;margin:0;padding:0}
+.board li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:baseline;padding:8px 0}
+.board li+li{border-top:1px dashed var(--line)}
+.board .pos{font-family:var(--f-display);font-size:20px;color:var(--mute)}
+.board li:first-child .pos{color:var(--accent)}
+.board .tn{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.board .tn em{font-style:normal;font-weight:400;color:var(--mute);font-size:14px}
+.board li.mine .tn{color:var(--accent)}
+.board .ml{text-align:right;font-weight:700}
+.board .ml small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+
+.strip{display:flex;flex-direction:column;gap:8px}
+.stories{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 6px}
+.story{flex:0 0 auto;width:68px;border:0;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.story img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--accent);padding:2px;background:var(--card)}
+.story span{max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.viewer{position:fixed;inset:0;z-index:10;background:#05090C;color:#E3EBF1;display:flex;flex-direction:column}
+.viewer-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px}
+.viewer-top button{border:1px solid #3A4C5B;background:transparent;color:inherit;border-radius:10px;padding:10px 14px;min-height:44px}
+.viewer-img{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.viewer-img img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer-nav{position:absolute;top:0;bottom:0;width:38%;border:0;background:transparent}
+#vPrev{left:0}
+#vNext{right:0}
 
 .log{display:flex;flex-direction:column;gap:10px}
 .log ol{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
@@ -119,12 +156,22 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 <div class="banner" id="banner" hidden></div>
 
-<!-- Вход: нова маса -->
+<!-- Вход: нова маса или сядане на чужда -->
 <section class="gate" id="lobby" hidden>
   <h1>Маса за водка</h1>
-  <p>Отвори маса, прати линка на приятелите и всеки брои своите чаши и отбелязва как се чувства.</p>
-  <button type="button" class="add" id="newRoom">Отвори нова маса</button>
+  <p>Отвори маса или седни на масата на приятели. Всеки брои своите чаши, а масите се мерят всеки час.</p>
+  <form class="lobby-form" id="createForm">
+    <label for="tableName" class="small">Име на новата маса, до 24 знака</label>
+    <input class="field" id="tableName" type="text" maxlength="24" autocomplete="off" required placeholder="напр. Орлите">
+    <button type="submit" class="add" id="newRoom">Отвори нова маса</button>
+  </form>
+  <form class="lobby-form" id="joinForm">
+    <label for="joinCode" class="small">Или въведи кода на масата на приятели</label>
+    <input class="field code" id="joinCode" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="K7M2QX4P">
+    <button type="submit" class="ghost" id="joinRoom">Седни на масата</button>
+  </form>
 </section>
+<section class="board" id="boardLobby" hidden aria-label="Турнир на часа"></section>
 
 <!-- Вход: име -->
 <form class="gate" id="nameGate" hidden>
@@ -135,6 +182,11 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 </form>
 
 <div id="app" hidden style="display:flex;flex-direction:column;gap:20px">
+
+<section class="strip" id="strip" hidden aria-labelledby="stripH">
+  <h2 id="stripH">Истории</h2>
+  <div class="stories" id="stories"></div>
+</section>
 
 <section class="label" aria-label="Моят брояч">
   <div class="label-in">
@@ -160,11 +212,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     <button type="button" class="ghost water" id="addWater">+ чаша вода</button>
     <button type="button" class="ghost" id="undo" disabled>Върни последното ми</button>
   </div>
-  <button type="button" class="ghost" id="snap">Снимай ме</button>
+  <label class="check"><input type="checkbox" id="storyOn" checked> Снимай история при всяка чаша</label>
+  <button type="button" class="ghost" id="snap">Пусни история без чаша</button>
   <input id="cam" type="file" accept="image/*" capture="user" hidden aria-label="Снимка от камерата">
-  <div class="small" id="snapInfo">Снимката се вижда от всички на масата. Можеш да я изтриеш от дневника.</div>
+  <div class="small" id="snapInfo">Историята е снимка с чаша в долния десен ъгъл, която показва колко си изпил досега. Вижда я цялата маса. Можеш да я изтриеш от дневника.</div>
   <div class="hint" id="waterHint" hidden>Две чаши подред без вода. Време е за една.</div>
 </section>
+
+<section class="board" id="board" hidden aria-label="Турнир на часа"></section>
 
 <section aria-label="Моето общо за вечерта">
   <div class="stats">
@@ -198,6 +253,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   <h2 id="tableH">Масата</h2>
   <ul class="people" id="people"></ul>
   <div class="sum num" id="tableSum"></div>
+  <div class="small" id="codeLine" hidden>Код на масата: <b class="code" id="codeText"></b></div>
   <button type="button" class="ghost" id="invite">Покани приятели с линк</button>
   <input class="field" id="inviteUrl" type="text" readonly hidden aria-label="Линк към масата">
 </section>
@@ -223,6 +279,18 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 </div>
 </main>
 
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="История">
+  <div class="viewer-top">
+    <span id="vCap"></span>
+    <button type="button" id="vClose">Затвори</button>
+  </div>
+  <div class="viewer-img">
+    <img id="vImg" alt="">
+    <button type="button" class="viewer-nav" id="vPrev" aria-label="Предишна история"></button>
+    <button type="button" class="viewer-nav" id="vNext" aria-label="Следваща история"></button>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script>
 (function(){
@@ -235,7 +303,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     {name:'Пиян',desc:'Думите и краката вече се бавят.'},
     {name:'Зле',desc:'Вие ми се свят или ми се гади.'}
   ];
-  var st={mode:'local',uid:'local',key:'',name:'',room:'',rev:-1,size:50,entries:[],members:{}};
+  var st={mode:'local',uid:'local',key:'',name:'',room:'',roomName:'',rev:-1,size:50,entries:[],members:{},lb:null,skew:0};
   var api=null;
   var $=function(id){return document.getElementById(id)};
 
@@ -248,11 +316,15 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   function fail(err){
     var msg='Нещо се обърка: '+((err&&err.message)||err);
     if(err&&err.offline)msg='Няма връзка с масата. Провери интернета, ще опитам пак след малко.';
+    else if(err&&err.status===404)msg='Няма такава маса. Провери кода и опитай пак.';
     else if(err&&err.status===409)msg='Масата е пълна. Отвори нова маса.';
     else if(err&&err.status===413)msg='Снимката е твърде голяма.';
     banner(msg,true);
   }
-  function show(id){['lobby','nameGate','app'].forEach(function(x){$(x).hidden=x!==id})}
+  function show(id){
+    ['lobby','nameGate','app'].forEach(function(x){$(x).hidden=x!==id});
+    if(id==='lobby')renderBoard($('boardLobby'));else $('boardLobby').hidden=true;
+  }
 
   function hm(t){return new Date(t).toLocaleTimeString('bg-BG',{hour:'2-digit',minute:'2-digit'})}
   function ago(t){
@@ -277,19 +349,59 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     if(st.mode==='online')return API+'/rooms/'+st.room+'/photos/'+e.id;
     return okImg(e.img)?e.img:null;
   }
-  /* Смалява снимката до малък JPEG, за да се побере в базата. */
-  function shrink(file){
+  function myTotals(){return totals(st.entries.filter(function(e){return e.uid===st.uid}))}
+  /* Чашата в долния десен ъгъл на историята: име, брой чаши в самата чаша, милилитри, грамове алкохол и час. */
+  function drawBadge(ctx,w,h,s){
+    var u=Math.min(w,h*0.75)/100,bw=36*u,bh=50*u,x=w-bw-4*u,y=h-bh-4*u,r=4*u,cx=x+bw/2;
+    var sans='"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+    function fit(text,max){
+      if(ctx.measureText(text).width<=max)return text;
+      while(text.length>1&&ctx.measureText(text+'…').width>max)text=text.slice(0,-1);
+      return text+'…';
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);ctx.arcTo(x+bw,y,x+bw,y+bh,r);ctx.arcTo(x+bw,y+bh,x,y+bh,r);ctx.arcTo(x,y+bh,x,y,r);ctx.arcTo(x,y,x+bw,y,r);
+    ctx.closePath();ctx.fillStyle='rgba(10,20,28,.66)';ctx.fill();
+
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.font='700 '+(4.2*u)+'px '+sans;
+    ctx.fillText(fit(s.name,bw-6*u),cx,y+7.2*u);
+
+    var gw=20*u,gh=23*u,gx=cx-gw/2,gy=y+10.5*u,inset=gw*0.14;
+    function glass(){ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.lineTo(gx+gw-inset,gy+gh);ctx.lineTo(gx+inset,gy+gh);ctx.closePath()}
+    var level=Math.max(0.15,Math.min(1,s.ml/500))*0.88;   /* пълна при половин литър */
+    ctx.save();glass();ctx.clip();
+    ctx.fillStyle='rgba(98,180,234,.6)';ctx.fillRect(gx,gy+gh*(1-level),gw,gh*level);
+    ctx.restore();
+    ctx.strokeStyle='#fff';ctx.lineJoin='round';ctx.lineCap='round';
+    glass();ctx.lineWidth=1.1*u;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(gx+inset,gy+gh);ctx.lineTo(gx+gw-inset,gy+gh);ctx.lineWidth=2.4*u;ctx.stroke();
+
+    ctx.font='400 '+(12.5*u)+'px "Yeseva One",Georgia,"Times New Roman",serif';
+    ctx.textBaseline='middle';ctx.fillText(String(s.n),cx,gy+gh*0.52);
+    ctx.textBaseline='alphabetic';
+    ctx.font='700 '+(4.6*u)+'px '+sans;
+    ctx.fillText(glasses(s.n)+' · '+s.ml+' мл',cx,gy+gh+7.4*u);
+    ctx.font='400 '+(3.5*u)+'px '+sans;ctx.globalAlpha=.85;
+    ctx.fillText(Math.round(s.g)+' г алкохол · '+hm(Date.now()),cx,gy+gh+12.6*u);
+    ctx.restore();
+  }
+  /* Прави история: смалява снимката до малък JPEG и рисува чашата със статистиката върху нея. */
+  function compose(file){
     return new Promise(function(resolve,reject){
       var url=URL.createObjectURL(file),img=new Image();
       img.onload=function(){
-        var tries=[[480,0.6],[400,0.5],[320,0.45],[240,0.4]],out='';
+        var tries=[[720,0.62],[600,0.56],[480,0.5],[360,0.45],[240,0.4]],out='',t=myTotals();
+        var stats={name:st.name,n:t.n,ml:t.ml,g:t.g};
         for(var i=0;i<tries.length;i++){
           var k=Math.min(1,tries[i][0]/Math.max(img.naturalWidth,img.naturalHeight));
-          var c=document.createElement('canvas');
+          var c=document.createElement('canvas'),ctx=c.getContext('2d');
           c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
-          c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+          ctx.drawImage(img,0,0,c.width,c.height);
+          drawBadge(ctx,c.width,c.height,stats);
           out=c.toDataURL('image/jpeg',tries[i][1]);
-          if(out.length<=150000)break;
+          if(out.length<=180000)break;
         }
         URL.revokeObjectURL(url);
         okImg(out)?resolve(out):reject(new Error('Снимката е твърде голяма.'));
@@ -317,6 +429,67 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     return svg;
   }
 
+  /* Турнирът: всеки час е кръг, масите се подреждат по водката, записана през този час. */
+  function renderBoard(box){
+    var lb=st.lb;box.textContent='';
+    if(st.mode!=='online'||!lb){box.hidden=true;return}
+    box.hidden=false;
+    var head=el('div','board-head'),left=Math.ceil((lb.end-(Date.now()+st.skew))/60000);
+    head.appendChild(el('b',null,'Турнир на часа'));
+    head.appendChild(el('span','small num',hm(lb.start)+'–'+hm(lb.end)+' · '+(left>1?'остават '+left+' мин':left===1?'последна минута':'кръгът свърши')));
+    box.appendChild(head);
+    if(!lb.tables.length)box.appendChild(el('div','small','Този час още никоя маса не е записала чаша.'));
+    else{
+      var ol=el('ol');
+      lb.tables.forEach(function(t,i){
+        var li=el('li',t.mine?'mine':null),tn=el('span','tn',t.name),ml=el('span','ml num',t.ml+' мл');
+        if(t.mine){tn.appendChild(document.createTextNode(' '));tn.appendChild(el('em',null,'(вашата)'))}
+        ml.appendChild(el('small',null,glasses(t.n)));
+        li.appendChild(el('span','pos num',String(i+1)));li.appendChild(tn);li.appendChild(ml);
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    }
+    if(lb.last&&lb.last.length)box.appendChild(el('div','small','Миналия час: първа е „'+lb.last[0].name+'“ с '+lb.last[0].ml+' мл.'));
+    box.appendChild(el('div','small','Брои се водката, записана от цялата маса през този час.'));
+  }
+
+  /* Истории: снимките с чашата. Лентата показва последната на всеки, а преглеждането върви по реда на качване. */
+  function storyList(){return st.entries.filter(function(e){return !!imgSrc(e)})}
+  var viewing=null;
+  function drawViewer(){
+    var list=storyList(),i=-1;
+    for(var k=0;k<list.length;k++)if(list[k].id===viewing)i=k;
+    if(i<0){closeViewer();return}
+    var e=list[i],src=imgSrc(e),im=$('vImg');
+    if(im.getAttribute('src')!==src)im.src=src;
+    im.alt='История на '+nameOf(e.uid)+' от '+hm(e.t);
+    $('vCap').textContent=nameOf(e.uid)+' · '+hm(e.t)+' · '+(i+1)+' от '+list.length;
+  }
+  function openViewer(id){viewing=id;$('viewer').hidden=false;drawViewer();if(viewing!==null)$('vClose').focus()}
+  function closeViewer(){viewing=null;$('viewer').hidden=true}
+  function stepViewer(d){
+    var list=storyList(),i=-1;
+    for(var k=0;k<list.length;k++)if(list[k].id===viewing)i=k;
+    if(i<0||i+d<0||i+d>=list.length){closeViewer();return}
+    viewing=list[i+d].id;drawViewer();
+  }
+  function renderStories(){
+    var box=$('stories'),list=storyList(),seen={};box.textContent='';
+    for(var i=list.length-1;i>=0;i--){
+      (function(e){
+        if(seen[e.uid])return;seen[e.uid]=true;
+        var b=el('button','story'),im=el('img');b.type='button';
+        im.src=imgSrc(e);im.alt='';b.appendChild(im);b.appendChild(el('span',null,nameOf(e.uid)));
+        b.setAttribute('aria-label','История на '+nameOf(e.uid)+' от '+hm(e.t));
+        b.addEventListener('click',function(){openViewer(e.id)});
+        box.appendChild(b);
+      })(list[i]);
+    }
+    $('strip').hidden=!list.length;
+    if(viewing!==null)drawViewer();
+  }
+
   var lastCount=-1;
   function render(){
     if($('app').hidden)return;
@@ -324,7 +497,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     var t=totals(mine),drinks=mine.filter(function(e){return e.type==='drink'});
 
     var day=new Date().toLocaleDateString('bg-BG',{day:'numeric',month:'long'});
-    $('eyebrow').textContent=(st.mode==='online'?'Маса '+st.room:'Сметка')+' · '+day;
+    $('eyebrow').textContent=(st.mode==='online'?(st.roomName||'Маса'):'Сметка')+' · '+day;
+    renderBoard($('board'));renderStories();
     $('count').textContent=t.n;
     $('countWord').textContent=(t.n===1?'чаша водка':'чаши водка')+' за '+st.name;
     if(lastCount>-1&&t.n>lastCount){var c=$('count');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
@@ -400,6 +574,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     var all=totals(st.entries);
     $('tableSum').textContent='Общо на масата: '+glasses(all.n)+' · '+all.ml+' мл · '+uids.length+(uids.length===1?' човек':' души');
     $('invite').hidden=st.mode!=='online';
+    $('codeLine').hidden=st.mode!=='online';$('codeText').textContent=st.room;
 
     var log=$('log');log.textContent='';
     if(!st.entries.length)log.appendChild(el('li','empty','Празно е. Първата чаша ще се появи тук с час.'));
@@ -422,8 +597,12 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
           dot.style.setProperty('--d','var(--water)');
           what.appendChild(document.createTextNode(who+': чаша вода'));
         }else if(e.type==='photo'){
-          what.appendChild(document.createTextNode(who+': снимка'));
-          if(imgSrc(e)){var im=el('img','shot');im.src=imgSrc(e);im.alt='Снимка на '+who+' от '+hm(e.t);im.loading='lazy';what.appendChild(im)}
+          what.appendChild(document.createTextNode(who+': история'));
+          if(imgSrc(e)){
+            var sb=el('button','shot-btn'),im=el('img','shot');sb.type='button';
+            im.src=imgSrc(e);im.alt='История на '+who+' от '+hm(e.t);im.loading='lazy';
+            sb.appendChild(im);sb.addEventListener('click',function(){openViewer(e.id)});what.appendChild(sb);
+          }
         }else if(e.type==='mood'&&MOODS[e.level]){
           dot.style.setProperty('--d','var(--m'+e.level+')');
           what.appendChild(document.createTextNode(who+' е '+MOODS[e.level].name.toLowerCase()+' '));
@@ -453,35 +632,51 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   };
   /* Онлайн: малък API пред SQLite база (Cloudflare D1). Масата се опреснява на всеки няколко секунди. */
   var remoteApi={
-    busy:false,again:false,down:false,timer:null,me:null,
-    req:function(method,path,body){
+    busy:false,again:false,down:false,timer:null,listening:false,me:null,
+    http:function(method,url,body){
       var opt={method:method,cache:'no-store'};
       if(method!=='GET'){opt.headers={'Authorization':'Bearer '+st.key,'Content-Type':'application/json'};if(body)opt.body=JSON.stringify(body)}
-      return fetch(API+'/rooms/'+st.room+path,opt).then(function(r){
+      return fetch(API+url,opt).then(function(r){
         return r.json().catch(function(){return {}}).then(function(d){
           if(!r.ok){var e=new Error(d.error||('HTTP '+r.status));e.status=r.status;throw e}
           return d;
         });
       },function(){var e=new Error('offline');e.offline=true;throw e});
     },
+    req:function(method,path,body){return this.http(method,'/rooms/'+st.room+path,body)},
+    setBoard:function(lb){if(lb){st.lb=lb;st.skew=lb.now-Date.now()}},
     sync:function(){
       var self=this,room=st.room;
+      if(!room)return Promise.resolve();
       if(self.busy){self.again=true;return Promise.resolve()}
       self.busy=true;
       return self.req('GET','?rev='+st.rev).then(function(d){
         if(room!==st.room)return;
-        if(!d.same){
-          st.rev=d.rev;st.members={};
+        self.setBoard(d.lb);
+        if(d.same)renderBoard($('board'));
+        else{
+          st.rev=d.rev;st.roomName=d.name||'';st.members={};
           (d.members||[]).forEach(function(m){st.members[m.uid]={name:m.name,joined:m.joined}});
           st.entries=(d.entries||[]).filter(function(e){return e&&e.uid&&e.type});
           render();
         }
         if(self.down){self.down=false;banner('')}
-      }).catch(function(err){self.down=true;fail(err)}).then(function(){
+      }).catch(function(err){
+        if(room!==st.room)return;
+        if(err&&err.status===404){toLobby('Няма маса с код '+room+'. Провери кода или отвори нова маса.');return}
+        self.down=true;fail(err);
+      }).then(function(){
         self.busy=false;
         if(self.again){self.again=false;return self.sync()}
       });
     },
+    /* Турнирът за началния екран, преди да съм седнал на маса. */
+    board:function(){
+      var self=this;
+      return self.http('GET','/leaderboard').then(function(lb){self.setBoard(lb);if(!$('lobby').hidden)renderBoard($('boardLobby'))},function(){});
+    },
+    createRoom:function(name){return this.http('POST','/rooms',{name:name})},
+    checkRoom:function(code){return this.http('GET','/rooms/'+code+'?rev=-2')},
     /* Запис: чака първо да съм седнал на масата; ако сървърът още не ме познава, сяда и опитва пак. */
     write:function(method,path,body){
       var self=this;
@@ -500,8 +695,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     subscribe:function(){
       var self=this;
       if(self.timer)return;
-      self.timer=setInterval(function(){if(!document.hidden)self.sync()},4000);
-      document.addEventListener('visibilitychange',function(){if(!document.hidden)self.sync()});
+      self.timer=setInterval(function(){if(!document.hidden)self.sync()},5000);
+      if(!self.listening){self.listening=true;document.addEventListener('visibilitychange',function(){if(!document.hidden)self.sync()})}
       self.sync();
     }
   };
@@ -512,7 +707,6 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     for(var i=0;i<a.length;i++)s+=abc[a[i]%abc.length];
     return s;
   }
-  function newCode(){return rnd(8,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')}
   /* Таен ключ на това устройство: с него сървърът знае кои записи са мои. */
   function deviceKey(){
     var k=lsGet('vodka-key');
@@ -524,6 +718,15 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     try{history.replaceState(null,'',location.pathname+'?r='+code)}catch(e){}
   }
   function inviteUrl(){return location.origin+location.pathname+'?r='+st.room}
+  /* Връща в началото: отваряне на нова маса или сядане на друга. */
+  function toLobby(msg){
+    if(api.timer){clearInterval(api.timer);api.timer=null}
+    st.room='';st.roomName='';st.rev=-1;st.entries=[];st.members={};api.me=null;
+    closeViewer();$('confirm').hidden=true;
+    try{history.replaceState(null,'',location.pathname)}catch(e){}
+    show('lobby');api.board();
+    banner(msg||'',!!msg);
+  }
 
   function enter(){
     /* Имаме име (и маса, ако сме онлайн): сядаме. */
@@ -533,19 +736,49 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   }
   function join(){
     /* Записва името ми на масата и пуска опресняването. При липса на връзка опитва пак. */
+    var room=st.room;
     api.setName(st.name).then(function(){banner('');api.subscribe();return api.sync()},function(err){
+      if(room!==st.room)return;
+      if(err&&err.status===404){toLobby('Няма маса с код '+room+'. Провери кода или отвори нова маса.');return}
       fail(err);
-      if(err&&err.offline)setTimeout(join,4000);
+      if(err&&err.offline)setTimeout(function(){if(room===st.room)join()},4000);
     });
   }
   function next(){
-    if(st.mode==='online'&&!st.room){show('lobby');return}
+    if(st.mode==='online'&&!st.room){show('lobby');api.board();return}
     if(!st.name){show('nameGate');$('nameInput').focus();return}
     enter();
   }
 
+  var afterDrink=null;
   function wire(){
-    $('newRoom').addEventListener('click',function(){setRoom(newCode());next()});
+    $('createForm').addEventListener('submit',function(ev){
+      ev.preventDefault();
+      var n=$('tableName').value.trim().replace(/\s+/g,' ').slice(0,24),btn=$('newRoom');
+      if(!n||btn.disabled)return;
+      btn.disabled=true;
+      api.createRoom(n).then(function(d){$('tableName').value='';setRoom(d.code);st.roomName=d.name;banner('');next()},fail)
+        .then(function(){btn.disabled=false});
+    });
+    $('joinForm').addEventListener('submit',function(ev){
+      ev.preventDefault();
+      var code=$('joinCode').value.toUpperCase().replace(/[^A-Z0-9]/g,''),btn=$('joinRoom');
+      if(btn.disabled)return;
+      if(!/^[A-Z0-9]{4,12}$/.test(code)){banner('Кодът е от 8 букви и цифри. Виж го при приятел в раздел „Масата“.',true);return}
+      btn.disabled=true;
+      api.checkRoom(code).then(function(){$('joinCode').value='';setRoom(code);banner('');next()},fail)
+        .then(function(){btn.disabled=false});
+    });
+    setInterval(function(){if(st.mode==='online'&&!$('lobby').hidden&&!document.hidden)api.board()},20000);
+    $('vClose').addEventListener('click',closeViewer);
+    $('vPrev').addEventListener('click',function(){stepViewer(-1)});
+    $('vNext').addEventListener('click',function(){stepViewer(1)});
+    document.addEventListener('keydown',function(ev){
+      if(viewing===null)return;
+      if(ev.key==='Escape')closeViewer();else if(ev.key==='ArrowLeft')stepViewer(-1);else if(ev.key==='ArrowRight')stepViewer(1);
+    });
+    $('storyOn').checked=lsGet('vodka-story')!=='0';
+    $('storyOn').addEventListener('change',function(){lsSet('vodka-story',this.checked?'1':'0')});
     $('nameGate').addEventListener('submit',function(ev){
       ev.preventDefault();
       var n=$('nameInput').value.trim().slice(0,24);
@@ -553,13 +786,19 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
       st.name=n;lsSet('vodka-name',n);enter();
     });
     $('rename').addEventListener('click',function(){$('nameInput').value=st.name;show('nameGate');$('nameInput').focus()});
-    $('addDrink').addEventListener('click',function(){api.add({type:'drink',ml:st.size})});
+    /* Нова чаша: записва се веднага; ако историите са включени, камерата се отваря за снимка с чашата. */
+    $('addDrink').addEventListener('click',function(){
+      var saved=api.add({type:'drink',ml:st.size});
+      if($('storyOn').checked){afterDrink=saved;$('cam').click()}
+    });
     $('addWater').addEventListener('click',function(){api.add({type:'water'})});
-    $('snap').addEventListener('click',function(){$('cam').click()});
+    $('snap').addEventListener('click',function(){afterDrink=null;$('cam').click()});
     $('cam').addEventListener('change',function(){
-      var f=this.files&&this.files[0];this.value='';
+      var f=this.files&&this.files[0],wait=afterDrink;this.value='';afterDrink=null;
       if(!f)return;
-      shrink(f).then(function(img){api.add({type:'photo',img:img})}).catch(function(err){banner(err.message,true)});
+      /* Чака чашата да се запише, за да я има в статистиката върху снимката. */
+      Promise.resolve(wait).then(function(){return compose(f)}).then(function(img){return api.add({type:'photo',img:img})})
+        .catch(function(err){banner(err.message,true)});
     });
     $('undo').addEventListener('click',function(){
       var mine=st.entries.filter(function(e){return e.uid===st.uid});
@@ -576,7 +815,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     $('invite').addEventListener('click',function(){
       var url=inviteUrl(),btn=$('invite');
       function fallback(){var i=$('inviteUrl');i.value=url;i.hidden=false;i.focus();i.select()}
-      if(navigator.share){navigator.share({title:'Маса за водка',text:'Сядай на масата и брой чашите си:',url:url}).catch(function(){});return}
+      if(navigator.share){navigator.share({title:'Маса за водка',text:'Сядай на маса „'+(st.roomName||st.room)+'“ и брой чашите си:',url:url}).catch(function(){});return}
       if(navigator.clipboard&&navigator.clipboard.writeText){
         navigator.clipboard.writeText(url).then(function(){
           btn.textContent='Линкът е копиран';setTimeout(function(){btn.textContent='Покани приятели с линк'},2000);
@@ -585,13 +824,13 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     });
     $('reset').addEventListener('click',function(){
       $('confirmText').textContent=st.mode==='online'
-        ?'Ще се отвори празна маса с нов линк. Тази остава на стария си линк.'
+        ?'Ще се върнеш в началото, където можеш да отвориш нова маса или да седнеш на друга. Тази остава на своя код.'
         :'Дневникът ще се изчисти и броячът ще тръгне от нула.';
       $('confirm').hidden=false;
     });
     $('resetNo').addEventListener('click',function(){$('confirm').hidden=true});
     $('resetYes').addEventListener('click',function(){
-      if(st.mode==='online'){location.href=location.pathname+'?r='+newCode();return}
+      if(st.mode==='online'){toLobby();return}
       api.clear();$('confirm').hidden=true;
     });
     setInterval(render,30000);
@@ -607,10 +846,11 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     if(!/^https?:\/\//.test(API)){
       st.mode='local';api=localApi;
       banner('Работи само на това устройство: в config.js още няма адрес на сървъра, затова приятелите не виждат масата.');
-      $('snapInfo').textContent='Снимката остава само на това устройство. Можеш да я изтриеш от дневника.';
+      $('snapInfo').textContent='Историята е снимка с чаша в долния десен ъгъл, която показва колко си изпил досега. Остава само на това устройство.';
       next();return;
     }
     st.mode='online';api=remoteApi;
+    $('reset').textContent='Смени масата';$('resetYes').textContent='Да, към началото';
     st.key=deviceKey();st.uid=lsGet('vodka-uid')||'';
     next();
   }
