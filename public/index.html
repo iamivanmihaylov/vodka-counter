@@ -94,7 +94,8 @@ button.cell:active{background:var(--fill)}
 .choice .cell-title{font-weight:600}
 .choice-icon{flex:none;width:44px;height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--tint) 13%,transparent);color:var(--tint)}
 .choice .cell+.cell::before{left:72px}
-.welcome .foot{margin-top:auto;font-size:13px;color:var(--label2);text-align:center}
+.welcome .text-btn{margin-top:auto}
+.welcome .foot{font-size:13px;color:var(--label2);text-align:center}
 
 /* Приложение: навигация, раздели */
 .nav{position:fixed;top:0;left:0;right:0;z-index:5;height:calc(var(--safe-t) + 44px);padding-top:var(--safe-t);display:flex;align-items:center;justify-content:center;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);opacity:0;pointer-events:none;transition:opacity .18s ease}
@@ -206,6 +207,11 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
 .kind{border:0;border-radius:10px;background:var(--fill);min-height:42px;padding:6px 4px;font-size:15px;font-weight:500;transition:transform .1s ease-out,background .15s ease}
 .kind:active{transform:scale(.95)}
 .kind[aria-pressed="true"]{background:color-mix(in srgb,var(--tint) 15%,transparent);color:var(--tint);font-weight:600}
+.qr{align-self:center;width:212px;height:212px;border-radius:16px;background:#fff;padding:8px;box-shadow:0 0 0 1px var(--sep)}
+.qr svg{display:block;width:100%;height:100%}
+.share-link{font-family:var(--mono);font-size:14px;text-align:center;color:var(--label2);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.text-btn{align-self:center;border:0;background:transparent;color:var(--tint);font-size:17px;min-height:44px;padding:8px 14px;border-radius:10px}
+.text-btn:active{opacity:.5}
 .sep-label{font-size:13px;color:var(--label2);text-transform:uppercase;letter-spacing:.02em;padding:6px 4px 0}
 
 /* Преглед на истории */
@@ -262,6 +268,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     <div class="group-label">Турнир на часа</div>
     <div class="group" id="welcomeBoardList"></div>
   </div>
+  <button type="button" class="text-btn" id="shareWelcome">Сподели приложението</button>
   <p class="foot">След чашка не се шофира.</p>
 </div>
 
@@ -294,7 +301,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
       <div id="codeGroup">
         <div class="group">
           <div class="cell"><span class="cell-main">Код на масата</span><span class="num" id="codeText" style="font-family:var(--mono);letter-spacing:.1em"></span></div>
-          <button type="button" class="cell" id="invite" style="color:var(--tint)">Покани приятели с линк</button>
+          <button type="button" class="cell" id="invite" style="color:var(--tint)">Покани приятели с линк или QR код</button>
         </div>
         <p class="group-note">Който има кода или линка, вижда масата и историите ѝ.</p>
       </div>
@@ -343,6 +350,7 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
           <button type="button" class="cell" id="rename"><span class="cell-main">Име</span><span class="cell-val" id="nameVal"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
       </div>
+      <div class="group"><button type="button" class="cell" id="shareApp"><span class="cell-main">Сподели приложението</span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <div class="group"><button type="button" class="cell" id="leave" style="color:var(--tint);justify-content:center">Смени масата</button></div>
       <p class="fine">Грамовете са по типичния градус: водка, ракия, уиски и джин 40%, вино 12%, бира 5%. Едно стандартно питие е 10 г чист алкохол.<br>След чашка не се шофира.</p>
     </section>
@@ -1346,12 +1354,77 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     st.room=code;
     try{history.replaceState(null,'',location.pathname+'?r='+code)}catch(e){}
   }
-  function invite(){
-    var url=location.origin+location.pathname+'?r='+st.room;
-    if(navigator.share){navigator.share({title:'Маса за водка',text:'Сядай на маса „'+(st.roomName||st.room)+'“. Код: '+st.room,url:url}).catch(function(){});return}
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).then(function(){toast('Линкът е копиран')},function(){toast('Кодът на масата е '+st.room)});
-    }else toast('Кодът на масата е '+st.room);
+  /* ---------- Споделяне: линк и QR код за приложението или за масата ---------- */
+  var qrLib=null;
+  function loadQr(){
+    if(!qrLib)qrLib=new Promise(function(resolve,reject){
+      var sc=document.createElement('script');sc.src='qrcode.js';
+      sc.onload=function(){window.qrcode?resolve(window.qrcode):reject(new Error('qr'))};
+      sc.onerror=function(){qrLib=null;reject(new Error('qr'))};
+      document.head.appendChild(sc);
+    });
+    return qrLib;
+  }
+  function drawQr(box,url){
+    box.dataset.url=url;
+    loadQr().then(function(make){
+      if(box.dataset.url!==url)return;
+      var q=make(0,'M');q.addData(url);q.make();
+      var n=q.getModuleCount(),pad=2,d='',NS='http://www.w3.org/2000/svg';
+      for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+pad)+' '+(r+pad)+'h1v1h-1z';
+      var svg=document.createElementNS(NS,'svg'),path=document.createElementNS(NS,'path');
+      svg.setAttribute('viewBox','0 0 '+(n+pad*2)+' '+(n+pad*2));svg.setAttribute('shape-rendering','crispEdges');
+      svg.setAttribute('role','img');svg.setAttribute('aria-label','QR код с линка');
+      path.setAttribute('d',d);path.setAttribute('fill','#000');svg.appendChild(path);
+      box.textContent='';box.appendChild(svg);
+    },function(){box.hidden=true});
+  }
+  /* Копира линка и го потвърждава върху самия бутон. */
+  function copyLink(btn,text){
+    function done(ok){
+      btn.textContent=ok?'Линкът е копиран':'Задръж върху линка, за да го копираш';
+      setTimeout(function(){btn.textContent='Копирай линка'},1800);
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){done(true)},function(){done(false)});
+    else done(false);
+  }
+  function shareSheet(which){
+    var appUrl=location.origin+location.pathname;
+    var atTable=st.mode==='online'&&!!st.room&&!$('app').hidden;
+    var mode=which==='table'&&atTable?'table':'app';
+    Sheet.show('Сподели',function(body){
+      var seg=null,qr=el('div','qr'),link=el('div','share-link'),note=el('p','hint');
+      function target(){
+        if(mode==='table')return {url:appUrl+'?r='+st.room,text:'Сядай на маса „'+(st.roomName||st.room)+'“. Код: '+st.room,
+          note:'Който отвори линка или сканира кода, сяда направо на „'+(st.roomName||st.room)+'“.'};
+        return {url:appUrl,text:'Маса за водка: брой питиетата с приятели.',
+          note:'Който отвори линка или сканира кода, избира дали да седне на маса с код, или да отвори своя.'};
+      }
+      function paint(){
+        var t=target();
+        if(seg)[].forEach.call(seg.children,function(b){b.setAttribute('aria-pressed',String(b.dataset.mode===mode))});
+        link.textContent=t.url.replace(/^https?:\/\//,'');note.textContent=t.note;
+        drawQr(qr,t.url);
+      }
+      if(atTable){
+        seg=el('div','seg');seg.setAttribute('role','group');seg.setAttribute('aria-label','Какво споделяш');
+        [['table','Масата'],['app','Приложението']].forEach(function(m){
+          var b=el('button',null,m[1]);b.type='button';b.dataset.mode=m[0];
+          b.addEventListener('click',function(){mode=m[0];paint()});seg.appendChild(b);
+        });
+        body.appendChild(seg);
+      }
+      body.appendChild(qr);body.appendChild(link);body.appendChild(note);
+      var first=null;
+      if(navigator.share){
+        first=button(body,'Сподели линка','primary');
+        first.addEventListener('click',function(){var t=target();navigator.share({title:'Маса за водка',text:t.text,url:t.url}).catch(function(){})});
+      }
+      var copy=button(body,'Копирай линка',first?'':'primary');
+      copy.addEventListener('click',function(){copyLink(copy,target().url)});
+      paint();
+      return first||copy;
+    });
   }
 
   function showScreen(id){$('welcome').hidden=id!=='welcome';$('app').hidden=id!=='app'}
@@ -1389,7 +1462,8 @@ main{max-width:560px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 16px calc(
     $('optCreate').addEventListener('click',function(){entrySheet('create')});
     [].forEach.call(document.querySelectorAll('.tabbar [data-tab]'),function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
     $('plus').addEventListener('click',composeSheet);
-    $('invite').addEventListener('click',invite);$('inviteTop').addEventListener('click',invite);
+    $('invite').addEventListener('click',function(){shareSheet('table')});$('inviteTop').addEventListener('click',function(){shareSheet('table')});
+    $('shareApp').addEventListener('click',function(){shareSheet('app')});$('shareWelcome').addEventListener('click',function(){shareSheet('app')});
     window.addEventListener('scroll',onScroll,{passive:true});
     $('cam').addEventListener('change',function(){
       var f=this.files&&this.files[0],wait=afterDrink;this.value='';afterDrink=null;
